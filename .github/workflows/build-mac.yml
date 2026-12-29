@@ -36,7 +36,11 @@ jobs:
       - name: Install dependencies
         run: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install pyinstaller
+          python3 -m pip install pyinstaller pillow
+
+      - name: Validate Python syntax
+        run: |
+          python3 -m py_compile gerenciador_projetos_backup.py mpfolders_card.py
 
       - name: Run build script
         run: |
@@ -46,13 +50,19 @@ jobs:
       - name: Package macOS App Bundle & Binaries
         run: |
           cd dist
-          # Empacota MPFolders.app com preservação de symlinks (-y)
+          # Empacota MPFolders.app e MPFolders_Card.app com preservação de symlinks (-y)
           if [ -d "MPFolders.app" ]; then
             zip -r -y MPFolders_macOS_app.zip MPFolders.app
+          fi
+          if [ -d "MPFolders_Card.app" ]; then
+            zip -r -y MPFolders_Card_macOS_app.zip MPFolders_Card.app
           fi
           # Empacota binários standalone caso gerados
           if [ -f "MPFolders" ]; then
             zip -y MPFolders_macOS_binary.zip MPFolders
+          fi
+          if [ -f "MPFolders_Card" ]; then
+            zip -y MPFolders_Card_macOS_binary.zip MPFolders_Card
           fi
 
           echo "Arquivos empacotados em dist/:"

@@ -1,4 +1,4 @@
-# 📂 MPFolders (v1.1.0)
+# 📂 MPFolders (v1.2.0)
 
 > **Workflow & Projetos** — Ferramenta portátil integrada para automação, organização estrutural, comparação, mapeamento de rede e backup seguro.
 
@@ -20,7 +20,7 @@ O **MPFolders** é uma ferramenta de produtividade desenvolvida em Python e Tkin
 
 ## ✨ Recursos & Diferenciais
 
-- 🎨 **Interface Premium Dark Mode**: Design refinado construído sobre o tema `clam` do Tkinter, com botões de cantos arredondados, contrastes balanceados e ícones simplificados (`+` e `X`).
+- 🎨 **Interface Antigravity Graphite Monochrome**: Design minimalista em grafite escuro de alto contraste (WCAG AA/AAA), barra de título escura nativa no Windows 10/11, suporte HiDPI, listras zebra e ordenação por clique nas tabelas.
 - ↔️ **Responsividade Dinâmica com Divisores Físicos**: Uso de `tk.PanedWindow` com delimitadores visuais cinzas e botões físicos de arraste (sash handles).
 - 📜 **Painéis com Scrollbar Vertical (ScrollablePanel)**: Painéis de parâmetros em todas as 7 abas com suporte universal a mousewheel e trackpad para resoluções compactas (720p/768p).
 - 💾 **Persistência de Sessão Avançada**: A ferramenta salva automaticamente no arquivo `config_gerenciador.json`:
@@ -57,6 +57,11 @@ O projeto inclui scripts automatizados de build direcionados à pasta temporári
   ```powershell
   ./build.ps1
   ```
+- **Windows (PowerShell — Edição Portable para Cartão SD)**:
+  ```powershell
+  ./build_card.ps1
+  ```
+  Gera `dist/MPFolders_Card.exe` contendo apenas as abas **Copia do Cartão** e **Comparar Pastas**, com detecção automática da pasta onde o executável foi aberto, auto-exclusão e operação zero-rastro (sem gravar `config_gerenciador.json` no cartão).
 - **Windows (Prompt/Batch)**:
   ```cmd
   build.bat

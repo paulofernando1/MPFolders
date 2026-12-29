@@ -2,17 +2,18 @@
 setlocal EnableDelayedExpansion
 :: ==============================================================================
 :: Script de Build para o MPFolders (Gerenciador de Projetos)
-:: Evita locks de arquivo do Dropbox compilando em uma pasta temporária externa.
+:: Evita locks de arquivo do Google Drive / Cloud Sync compilando em uma pasta temporária externa.
 :: ==============================================================================
 
 set "PROJECT_NAME=MPFolders"
 set "SOURCE_FILE=gerenciador_projetos_backup.py"
 set "ICON_FILE=icon.ico"
+set "PNG_ICON_FILE=icon.png"
 
 set "WORKSPACE_DIR=%CD%"
 set "TEMP_BUILD_DIR=%TEMP%\%PROJECT_NAME%_Build"
 
-echo [INFO] Iniciando processo de compilacao segura (Fora do Dropbox)...
+echo [INFO] Iniciando processo de compilacao segura (Fora do Google Drive / Cloud Sync)...
 
 :: 1. Preparar Pasta Temporária
 if exist "%TEMP_BUILD_DIR%" (
@@ -42,6 +43,10 @@ set "PYINSTALLER_ARGS=--noconfirm --onefile --windowed --name=%PROJECT_NAME%"
 
 if !HAS_ICON! == 1 (
     set "PYINSTALLER_ARGS=%PYINSTALLER_ARGS% --icon=%ICON_FILE% --add-data=%ICON_FILE%;."
+)
+if exist "%WORKSPACE_DIR%\%PNG_ICON_FILE%" (
+    copy /y "%WORKSPACE_DIR%\%PNG_ICON_FILE%" "%TEMP_BUILD_DIR%\" >nul
+    set "PYINSTALLER_ARGS=%PYINSTALLER_ARGS% --add-data=%PNG_ICON_FILE%;."
 )
 
 :: Chama o PyInstaller

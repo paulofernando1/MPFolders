@@ -23,8 +23,8 @@ try:
 except ImportError:
     winreg = None
 
-def round_window_corners(window):
-    """Aplica cantos arredondados nativos no Windows 11 usando a DWM API"""
+def apply_windows_chrome(window):
+    """Aplica barra de título escura e cantos arredondados nativos no Windows 10/11 via DWM API"""
     if sys.platform != "win32":
         return
     try:
@@ -32,37 +32,89 @@ def round_window_corners(window):
         hwnd = ctypes.windll.user32.GetParent(window.winfo_id())
         if not hwnd:
             hwnd = window.winfo_id()
+        dwmapi = ctypes.WinDLL("dwmapi")
+
+        # Ativa Dark Mode nativo na barra de título (Windows 11 e Windows 10 20H1+)
+        for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE
+            try:
+                res = dwmapi.DwmSetWindowAttribute(
+                    hwnd,
+                    attr,
+                    ctypes.byref(ctypes.c_int(1)),
+                    ctypes.sizeof(ctypes.c_int)
+                )
+                if res == 0:
+                    break
+            except Exception:
+                pass
+
+        # Cantos arredondados nativos no Windows 11
         DWMWA_WINDOW_CORNER_PREFERENCE = 33
         DWMWCP_ROUND = 2
-        dwmapi = ctypes.WinDLL("dwmapi")
         dwmapi.DwmSetWindowAttribute(
             hwnd,
             DWMWA_WINDOW_CORNER_PREFERENCE,
             ctypes.byref(ctypes.c_int(DWMWCP_ROUND)),
             ctypes.sizeof(ctypes.c_int)
         )
+
+        # Cor da barra de título e borda no Windows 11 (COLORREF = 0x00BBGGRR)
+        try:
+            DWMWA_BORDER_COLOR = 34
+            DWMWA_CAPTION_COLOR = 35
+            dwmapi.DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ctypes.byref(ctypes.c_int(0x00141211)), ctypes.sizeof(ctypes.c_int))
+            dwmapi.DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ctypes.byref(ctypes.c_int(0x00362F2B)), ctypes.sizeof(ctypes.c_int))
+        except Exception:
+            pass
     except Exception:
         pass
 
-# ==========================================
-# VERSÃO E CONFIGURAÇÕES DE CORES E ESTILO (SILENT GUARDIAN THEME)
-# ==========================================
-APP_VERSION = "1.1.0"
 
-COLOR_BG_DARK = "#131315"      # background
-COLOR_BG_CARD = "#201f21"      # surface-container
-COLOR_BG_INPUT = "#0e0e10"     # surface-container-lowest
-COLOR_TEXT_PRIMARY = "#e5e1e4" # on-background / on-surface
-COLOR_TEXT_MUTED = "#bbcac0"   # on-surface-variant
-COLOR_ACCENT = "#50dea5"       # primary
-COLOR_ACCENT_HOVER = "#00b37e" # primary-container (darker for hover on light text, or reverse depending on use)
-COLOR_WARNING = "#ffb86d"      # secondary
-COLOR_DANGER = "#ffb4ab"       # error
-COLOR_BORDER = "#3c4a42"       # outline-variant
-COLOR_DIFF_TAG = "#ffb86d"     # tag para arquivos com diferenças (amarelo/laranja)
-COLOR_ONLY_A_TAG = "#82aaff"   # tag para arquivos exclusivos da Pasta A (azul)
-COLOR_ONLY_B_TAG = "#c792ea"   # tag para arquivos exclusivos da Pasta B (roxo)
-COLOR_MATCH_TAG = "#50dea5"    # tag para arquivos idênticos (verde)
+round_window_corners = apply_windows_chrome
+
+
+def enable_windows_dpi_awareness():
+    """Habilita DPI Awareness no Windows para evitar fontes e widgets borrados em telas HiDPI"""
+    if sys.platform != "win32":
+        return
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+# ==========================================
+# VERSÃO E CONFIGURAÇÕES DE CORES E ESTILO (ANTIGRAVITY GRAPHITE MONOCHROME)
+# ==========================================
+APP_VERSION = "1.2.0"
+
+COLOR_BG_DARK = "#111214"      # base / janela / header (grafite profundo)
+COLOR_BG_CARD = "#181A1E"      # superfície / cards / Treeview
+COLOR_BG_ELEVATED = "#22252B"  # botões secundários / abas inativas / headers / hover
+COLOR_BG_INPUT = "#0C0D0F"     # inputs / combobox / terminais
+COLOR_BG_ROW_ALT = "#1C1F24"   # zebra sutil em Treeviews
+COLOR_BG_SELECTION = "#2A303B" # seleção neutra em Treeviews
+COLOR_TEXT_PRIMARY = "#F2F4F8" # texto primário (15.82:1 sobre card)
+COLOR_TEXT_SECONDARY = "#A6AFBE" # texto secundário (7.88:1 sobre card)
+COLOR_TEXT_MUTED = "#828C9E"   # captions / placeholders (4.90:1 AA sobre card)
+COLOR_ACCENT = "#E6EAF0"       # platina/grafite claro para CTAs primários e aba ativa
+COLOR_ACCENT_HOVER = "#FFFFFF" # hover de CTA primário (ganha contraste)
+COLOR_ACCENT_PRESSED = "#C8D0DC" # estado pressionado do CTA primário
+COLOR_ON_ACCENT = "#0B0D0F"    # texto escuro sobre COLOR_ACCENT (16.12:1 AAA)
+COLOR_BORDER = "#2B2F36"       # borda sutil de cards e divisórias
+COLOR_BORDER_STRONG = "#48505E" # borda de foco / hover / sash
+COLOR_SUCCESS = "#3DDC97"      # status OK / sucesso / idêntico
+COLOR_WARNING = "#F5B041"      # alertas / Diff modificado
+COLOR_DANGER = "#FF7B86"       # texto de erro / logs críticos (7.80:1 AAA)
+COLOR_DANGER_BG = "#C93B4B"    # fundo de botões destrutivos (texto #F2F4F8 = 4.53:1 AA)
+COLOR_DANGER_HOVER = "#A92D3B" # hover de botões destrutivos
+COLOR_INFO = "#6CB6FF"         # telemetria / logs cyan / Apenas A
+COLOR_DIFF_TAG = "#F5B041"     # tag para arquivos com diferenças (âmbar)
+COLOR_ONLY_A_TAG = "#6CB6FF"   # tag para arquivos exclusivos da Pasta A (azul)
+COLOR_ONLY_B_TAG = "#C792EA"   # tag para arquivos exclusivos da Pasta B (lavanda)
+COLOR_MATCH_TAG = "#3DDC97"    # tag para arquivos idênticos (esmeralda)
 
 # Estrutura padrão de pastas para o criador de projetos
 DEFAULT_STRUCTURE = [
@@ -135,20 +187,20 @@ def get_path_storage_info(path):
     if p.startswith("\\\\"):
         parts = [part for part in p.split("\\") if part]
         server = parts[0] if parts else "NAS"
-        return (f"🌐 NAS / Rede UNC ({server})", "#64b5f6", False, True, f"NAS ({server})")
+        return (f"🌐 NAS / Rede UNC ({server})", COLOR_INFO, False, True, f"NAS ({server})")
 
     p_lower = p.lower()
     # 2. Cloud Folders (Dropbox, OneDrive, Google Drive, iCloud, etc.)
     if "dropbox" in p_lower:
-        return ("☁ Nuvem: Dropbox (Sincronização Ativa)", "#4fc3f7", True, False, "Dropbox")
+        return ("☁ Nuvem: Dropbox (Sincronização Ativa)", COLOR_INFO, True, False, "Dropbox")
     if "onedrive" in p_lower:
-        return ("☁ Nuvem: OneDrive (Smart Sync)", "#4fc3f7", True, False, "OneDrive")
+        return ("☁ Nuvem: OneDrive (Smart Sync)", COLOR_INFO, True, False, "OneDrive")
     if "google drive" in p_lower or "meu drive" in p_lower or "my drive" in p_lower:
-        return ("☁ Nuvem: Google Drive", "#4fc3f7", True, False, "Google Drive")
+        return ("☁ Nuvem: Google Drive", COLOR_INFO, True, False, "Google Drive")
     if "icloud" in p_lower:
-        return ("☁ Nuvem: iCloud Drive", "#4fc3f7", True, False, "iCloud")
+        return ("☁ Nuvem: iCloud Drive", COLOR_INFO, True, False, "iCloud")
     if "nextcloud" in p_lower or "owncloud" in p_lower:
-        return ("☁ Nuvem: Nextcloud/OwnCloud", "#4fc3f7", True, False, "Nextcloud")
+        return ("☁ Nuvem: Nextcloud/OwnCloud", COLOR_INFO, True, False, "Nextcloud")
 
     # 3. Análise do tipo de unidade do Windows (ctypes GetDriveTypeW)
     if sys.platform == "win32":
@@ -158,19 +210,19 @@ def get_path_storage_info(path):
             try:
                 dt = ctypes.windll.kernel32.GetDriveTypeW(drive_root)
                 if dt == 4:  # DRIVE_REMOTE
-                    return (f"🌐 Unidade de Rede Mapeada ({drive})", "#64b5f6", False, True, "NAS Mapeado")
+                    return (f"🌐 Unidade de Rede Mapeada ({drive})", COLOR_INFO, False, True, "NAS Mapeado")
                 elif dt == 2:  # DRIVE_REMOVABLE
-                    return (f"🔌 Disco Removível / USB ({drive})", "#ffb74d", False, False, "USB")
+                    return (f"🔌 Disco Removível / USB ({drive})", COLOR_WARNING, False, False, "USB")
                 elif dt == 3:  # DRIVE_FIXED
-                    return (f"💾 Disco Local ({drive})", "#81c784", False, False, "Local")
+                    return (f"💾 Disco Local ({drive})", COLOR_SUCCESS, False, False, "Local")
                 elif dt == 5:
-                    return (f"💿 Unidade Óptica ({drive})", "#ffb74d", False, False, "CD/DVD")
+                    return (f"💿 Unidade Óptica ({drive})", COLOR_WARNING, False, False, "CD/DVD")
                 elif dt == 6:
-                    return (f"⚡ Disco RAM ({drive})", "#81c784", False, False, "RAMDisk")
+                    return (f"⚡ Disco RAM ({drive})", COLOR_SUCCESS, False, False, "RAMDisk")
             except Exception:
                 pass
 
-    return ("📁 Pasta Local / Armazenamento Padrão", "#81c784", False, False, "Local")
+    return ("📁 Pasta Local / Armazenamento Padrão", COLOR_SUCCESS, False, False, "Local")
 
 def to_long_path(path):
     """
@@ -208,6 +260,41 @@ def safe_relpath(path, start=None):
         return os.path.relpath(p_clean, s_clean)
     except Exception:
         return os.path.relpath(path, start)
+
+
+def get_portable_runtime_info():
+    """
+    Detecta a pasta raiz real onde o executável/script portable está localizado
+    (incluindo suporte a .app bundle no macOS) e retorna os caminhos normalizados
+    do próprio executável/bundle para auto-exclusão em cópias e comparações.
+    Retorna: (base_dir, exclude_files, exclude_dirs)
+    """
+    exclude_files = set()
+    exclude_dirs = set()
+
+    if getattr(sys, "frozen", False):
+        exe_path = os.path.abspath(from_long_path(sys.executable))
+        exclude_files.add(os.path.normcase(exe_path))
+        exe_dir = os.path.dirname(exe_path)
+        # macOS .app bundle: .../<App>.app/Contents/MacOS/<bin>
+        parts = os.path.normpath(exe_dir).split(os.sep)
+        if sys.platform == "darwin" and len(parts) >= 3 and parts[-1] == "MacOS" and parts[-2] == "Contents" and parts[-3].endswith(".app"):
+            app_bundle_dir = os.sep.join(parts[:-2])
+            exclude_dirs.add(os.path.normcase(os.path.abspath(app_bundle_dir)))
+            base_dir = os.path.dirname(app_bundle_dir)
+        else:
+            base_dir = exe_dir
+    else:
+        script_path = os.path.abspath(from_long_path(sys.argv[0] if sys.argv and sys.argv[0] else __file__))
+        if os.path.isfile(script_path):
+            exclude_files.add(os.path.normcase(script_path))
+        base_dir = os.path.dirname(script_path)
+
+    base_dir = os.path.normpath(base_dir)
+    if sys.platform == "win32" and len(base_dir) == 2 and base_dir[1] == ":" and base_dir[0].isalpha():
+        base_dir = base_dir.upper() + "\\"
+
+    return base_dir, exclude_files, exclude_dirs
 
 def truncate_filename_safe(filename, max_len=255):
     """
@@ -383,7 +470,7 @@ def _read_diff_entry_metadata(entry, full_path, is_cloud, use_entry_stat=True):
     return None
 
 
-def _scan_dir_for_diff(base_dir, is_cloud=False, recursive=True, ignore_hidden=True, stop_event=None):
+def _scan_dir_for_diff(base_dir, is_cloud=False, recursive=True, ignore_hidden=True, stop_event=None, exclude_paths=None):
     """Varre um diretório usando os.scandir iterativo para reduzir chamadas de stat e suportar caminhos longos."""
     scanned = {}
     clean_base = from_long_path(base_dir)
@@ -399,11 +486,14 @@ def _scan_dir_for_diff(base_dir, is_cloud=False, recursive=True, ignore_hidden=T
                     if stop_event and stop_event.is_set():
                         break
                     name = entry.name
+                    full_p = from_long_path(entry.path)
+                    if exclude_paths and os.path.normcase(os.path.abspath(full_p)) in exclude_paths:
+                        continue
                     try:
                         if entry.is_dir(follow_symlinks=False):
                             if recursive:
                                 sub_rel = f"{rel_prefix}/{name}" if rel_prefix else name
-                                stack.append((from_long_path(entry.path), sub_rel))
+                                stack.append((full_p, sub_rel))
                             continue
                         use_entry_stat = entry.is_file(follow_symlinks=False)
                         if not use_entry_stat and not entry.is_file():
@@ -414,7 +504,6 @@ def _scan_dir_for_diff(base_dir, is_cloud=False, recursive=True, ignore_hidden=T
                     if ignore_hidden and (name.startswith(".") or name.lower() in ("thumbs.db", "desktop.ini")):
                         continue
 
-                    full_p = from_long_path(entry.path)
                     meta = _read_diff_entry_metadata(entry, full_p, is_cloud, use_entry_stat=use_entry_stat)
                     if meta:
                         rel_p = f"{rel_prefix}/{name}" if rel_prefix else name
@@ -431,7 +520,7 @@ def _scan_dir_for_diff(base_dir, is_cloud=False, recursive=True, ignore_hidden=T
 def _compute_diff_results(
     dir_a, dir_b, cmp_size=True, cmp_mtime=True, cmp_ctime=False,
     cmp_name=False, cmp_integrity=False, recursive=True, ignore_hidden=True,
-    tolerance=2.0, stop_event=None, status_callback=None
+    tolerance=2.0, stop_event=None, status_callback=None, exclude_paths=None
 ):
     """Executa varredura paralela (A e B), comparação de metadados e hash SHA-256 paralelo."""
     for d_name, d_path in [("Pasta A", dir_a), ("Pasta B", dir_b)]:
@@ -450,8 +539,8 @@ def _compute_diff_results(
         status_callback(f"Varrendo Pastas A e B em paralelo ({badge_a} | {badge_b})...")
 
     with ThreadPoolExecutor(max_workers=2) as scan_pool:
-        fut_a = scan_pool.submit(_scan_dir_for_diff, dir_a, is_cloud_a, recursive, ignore_hidden, stop_event)
-        fut_b = scan_pool.submit(_scan_dir_for_diff, dir_b, is_cloud_b, recursive, ignore_hidden, stop_event)
+        fut_a = scan_pool.submit(_scan_dir_for_diff, dir_a, is_cloud_a, recursive, ignore_hidden, stop_event, exclude_paths)
+        fut_b = scan_pool.submit(_scan_dir_for_diff, dir_b, is_cloud_b, recursive, ignore_hidden, stop_event, exclude_paths)
         files_a = fut_a.result()
         files_b = fut_b.result()
 
@@ -811,8 +900,10 @@ def safe_copy_file_resilient(src, dst, max_retries=3, delay=0.35, force_override
 # WIDGET CUSTOMIZADO: BOTÃO COM HOVER DINÂMICO
 # ==========================================
 class HoverButton(tk.Button):
-    """Botão customizado com suporte a hover dinâmico e design flat premium"""
+    """Botão customizado com suporte a hover dinâmico e proteção contra estado disabled"""
     def __init__(self, master, hover_bg, hover_fg, *args, **kwargs):
+        if "cursor" not in kwargs:
+            kwargs["cursor"] = "hand2"
         super().__init__(master, *args, **kwargs)
         self.default_bg = self["bg"]
         self.default_fg = self["fg"]
@@ -821,10 +912,26 @@ class HoverButton(tk.Button):
         self.bind("<Enter>", self.on_enter)
         self.bind("<Leave>", self.on_leave)
 
+    def set_colors(self, bg=None, fg=None, hover_bg=None, hover_fg=None):
+        """Atualiza as cores padrão e de hover garantindo persistência após o mouse sair"""
+        if bg is not None:
+            self.default_bg = bg
+        if fg is not None:
+            self.default_fg = fg
+        if hover_bg is not None:
+            self.hover_bg = hover_bg
+        if hover_fg is not None:
+            self.hover_fg = hover_fg
+        self.config(bg=self.default_bg, fg=self.default_fg)
+
     def on_enter(self, e):
+        if str(self["state"]) == "disabled":
+            return
         self.config(bg=self.hover_bg, fg=self.hover_fg)
 
     def on_leave(self, e):
+        if str(self["state"]) == "disabled":
+            return
         self.config(bg=self.default_bg, fg=self.default_fg)
 
 
@@ -832,26 +939,32 @@ class HoverButton(tk.Button):
 # WIDGET CUSTOMIZADO: BOTÃO ARREDONDADO COM CANVASES
 # ==========================================
 class RoundedButton(tk.Canvas):
-    """Botão customizado com cantos arredondados usando Canvas para evitar dependência do OS"""
-    def __init__(self, master, text, bg, fg, hover_bg, hover_fg, command=None, radius=8, font=("Segoe UI", 9, "bold"), height=40, **kwargs):
-        # canvas bg matches parent frame background
-        super().__init__(master, bg=master["bg"] if "bg" in master.keys() else COLOR_BG_DARK, highlightthickness=0, bd=0, cursor="hand2")
+    """Botão customizado com cantos arredondados, borda opcional e feedback tátil"""
+    def __init__(self, master, text, bg, fg, hover_bg, hover_fg, command=None, radius=8, font=("Segoe UI", 9, "bold"), height=40, border_color=None, pressed_bg=None, **kwargs):
+        try:
+            parent_bg = master.cget("bg")
+        except Exception:
+            parent_bg = COLOR_BG_DARK
+        super().__init__(master, bg=parent_bg, highlightthickness=0, bd=0, cursor="hand2")
         self.text = text
         self.default_bg = bg
         self.default_fg = fg
         self.hover_bg = hover_bg
         self.hover_fg = hover_fg
+        self.pressed_bg = pressed_bg or (COLOR_ACCENT_PRESSED if bg == COLOR_ACCENT else COLOR_BORDER_STRONG)
+        self.border_color = border_color
         self.command = command
         self.radius = radius
         self.font = font
         self.height = height
-        
+
         self.current_bg = bg
         self.current_fg = fg
         self.state = "normal"
-        
+        self._pressed = False
+
         self.configure(height=height)
-        
+
         self.bind("<Configure>", self.draw)
         self.bind("<Enter>", self.on_enter)
         self.bind("<Leave>", self.on_leave)
@@ -859,29 +972,39 @@ class RoundedButton(tk.Canvas):
         self.bind("<ButtonRelease-1>", self.on_release)
 
     def config(self, **kwargs):
-        # Mapeia opções padrões de botões para o Canvas redesenhar
         if "state" in kwargs:
-            self.state = kwargs["state"]
+            self.state = str(kwargs["state"])
             if self.state == "disabled":
-                self.current_bg = COLOR_BORDER
+                self.current_bg = COLOR_BG_ELEVATED
                 self.current_fg = COLOR_TEXT_MUTED
+                super().configure(cursor="")
             else:
                 self.current_bg = self.default_bg
                 self.current_fg = self.default_fg
-            self.draw()
+                super().configure(cursor="hand2")
         if "bg" in kwargs:
             self.default_bg = kwargs["bg"]
-            self.current_bg = kwargs["bg"]
-            self.draw()
+            if self.state != "disabled":
+                self.current_bg = kwargs["bg"]
+        if "fg" in kwargs:
+            self.default_fg = kwargs["fg"]
+            if self.state != "disabled":
+                self.current_fg = kwargs["fg"]
+        if "hover_bg" in kwargs:
+            self.hover_bg = kwargs["hover_bg"]
+        if "hover_fg" in kwargs:
+            self.hover_fg = kwargs["hover_fg"]
+        if "border_color" in kwargs:
+            self.border_color = kwargs["border_color"]
         if "text" in kwargs:
             self.text = kwargs["text"]
-            self.draw()
-        # Repassa outras opções suportadas para o canvas nativo
         canvas_keys = ["width", "height", "cursor"]
         canvas_args = {k: v for k, v in kwargs.items() if k in canvas_keys}
         if canvas_args:
             super().configure(**canvas_args)
-            self.draw()
+        self.draw()
+
+    configure = config
 
     def draw(self, event=None):
         self.delete("all")
@@ -892,43 +1015,77 @@ class RoundedButton(tk.Canvas):
             w = self.winfo_width()
             h = self.winfo_height()
         r = self.radius
-        
-        if w <= 1: w = 200
-        if h <= 1: h = self.height
-        
-        # Desenha cantos arredondados usando arcos
-        self.create_arc(0, 0, 2*r, 2*r, start=90, extent=90, fill=self.current_bg, outline=self.current_bg)
-        self.create_arc(w-2*r, 0, w, 2*r, start=0, extent=90, fill=self.current_bg, outline=self.current_bg)
-        self.create_arc(w-2*r, h-2*r, w, h, start=270, extent=90, fill=self.current_bg, outline=self.current_bg)
-        self.create_arc(0, h-2*r, 2*r, h, start=180, extent=90, fill=self.current_bg, outline=self.current_bg)
-        
-        # Preenche os retângulos central e horizontal
-        self.create_rectangle(r, 0, w-r, h, fill=self.current_bg, outline=self.current_bg)
-        self.create_rectangle(0, r, w, h-r, fill=self.current_bg, outline=self.current_bg)
-        
-        # Insere o rótulo de texto centralizado
+
+        if w <= 1:
+            w = 200
+        if h <= 1:
+            h = self.height
+
+        r = min(r, max(2, h // 2 - 1), max(2, w // 2 - 1))
+
+        if self.border_color and self.state != "disabled":
+            bc = self.border_color
+            self.create_arc(0, 0, 2*r, 2*r, start=90, extent=90, fill=bc, outline=bc)
+            self.create_arc(w-2*r, 0, w, 2*r, start=0, extent=90, fill=bc, outline=bc)
+            self.create_arc(w-2*r, h-2*r, w, h, start=270, extent=90, fill=bc, outline=bc)
+            self.create_arc(0, h-2*r, 2*r, h, start=180, extent=90, fill=bc, outline=bc)
+            self.create_rectangle(r, 0, w-r, h, fill=bc, outline=bc)
+            self.create_rectangle(0, r, w, h-r, fill=bc, outline=bc)
+            pad = 1
+            ri = max(2, r - 1)
+            self.create_arc(pad, pad, pad+2*ri, pad+2*ri, start=90, extent=90, fill=self.current_bg, outline=self.current_bg)
+            self.create_arc(w-pad-2*ri, pad, w-pad, pad+2*ri, start=0, extent=90, fill=self.current_bg, outline=self.current_bg)
+            self.create_arc(w-pad-2*ri, h-pad-2*ri, w-pad, h-pad, start=270, extent=90, fill=self.current_bg, outline=self.current_bg)
+            self.create_arc(pad, h-pad-2*ri, pad+2*ri, h-pad, start=180, extent=90, fill=self.current_bg, outline=self.current_bg)
+            self.create_rectangle(pad+ri, pad, w-pad-ri, h-pad, fill=self.current_bg, outline=self.current_bg)
+            self.create_rectangle(pad, pad+ri, w-pad, h-pad-ri, fill=self.current_bg, outline=self.current_bg)
+        else:
+            self.create_arc(0, 0, 2*r, 2*r, start=90, extent=90, fill=self.current_bg, outline=self.current_bg)
+            self.create_arc(w-2*r, 0, w, 2*r, start=0, extent=90, fill=self.current_bg, outline=self.current_bg)
+            self.create_arc(w-2*r, h-2*r, w, h, start=270, extent=90, fill=self.current_bg, outline=self.current_bg)
+            self.create_arc(0, h-2*r, 2*r, h, start=180, extent=90, fill=self.current_bg, outline=self.current_bg)
+            self.create_rectangle(r, 0, w-r, h, fill=self.current_bg, outline=self.current_bg)
+            self.create_rectangle(0, r, w, h-r, fill=self.current_bg, outline=self.current_bg)
+
         self.create_text(w/2, h/2, text=self.text, fill=self.current_fg, font=self.font, justify="center")
 
     def on_enter(self, e):
-        if self.state == "disabled": return
+        if self.state == "disabled":
+            return
         self.current_bg = self.hover_bg
         self.current_fg = self.hover_fg
         self.draw()
 
     def on_leave(self, e):
-        if self.state == "disabled": return
+        self._pressed = False
+        if self.state == "disabled":
+            return
         self.current_bg = self.default_bg
         self.current_fg = self.default_fg
         self.draw()
 
     def on_press(self, e):
-        if self.state == "disabled": return
-        # Efeito de clique (escurece levemente o background)
+        if self.state == "disabled":
+            return
+        self._pressed = True
+        self.current_bg = self.pressed_bg
+        self.current_fg = self.default_fg
         self.draw()
 
     def on_release(self, e):
-        if self.state == "disabled": return
-        if self.command:
+        was_pressed = self._pressed
+        self._pressed = False
+        if self.state == "disabled":
+            return
+        inside = (0 <= e.x <= self.winfo_width()) and (0 <= e.y <= self.winfo_height())
+        if inside:
+            self.current_bg = self.hover_bg
+            self.current_fg = self.hover_fg
+        else:
+            self.current_bg = self.default_bg
+            self.current_fg = self.default_fg
+        self.draw()
+        if was_pressed and inside and self.command:
             self.command()
 
 
@@ -1024,10 +1181,10 @@ class CalendarDialog(tk.Toplevel):
                     # Estilo diferenciado para o dia selecionado atualmente
                     is_selected = (day == self.current_day)
                     bg_color = COLOR_ACCENT if is_selected else COLOR_BG_CARD
-                    fg_color = "#ffffff" if is_selected else COLOR_TEXT_PRIMARY
+                    fg_color = COLOR_ON_ACCENT if is_selected else COLOR_TEXT_PRIMARY
 
                     btn_day = HoverButton(
-                        self.grid_frame, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
+                        self.grid_frame, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
                         text=str(day), bg=bg_color, fg=fg_color, bd=0,
                         font=("Segoe UI", 9, "bold" if is_selected else "normal"),
                         width=4, height=1, command=lambda d=day: self.select_day(d)
@@ -1167,8 +1324,8 @@ class DriveCustomizeDialog(tk.Toplevel):
         ]
         for p_label, p_val in presets_list:
             btn_p = HoverButton(
-                f_presets, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-                text=p_label, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY,
+                f_presets, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+                text=p_label, bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY,
                 bd=1, relief="solid", font=("Segoe UI", 7), padx=5, pady=1,
                 command=lambda val=p_val: self.var_icon.set(val)
             )
@@ -1186,8 +1343,8 @@ class DriveCustomizeDialog(tk.Toplevel):
         f_btns.pack(fill=tk.X, padx=20, pady=(0, 14))
 
         btn_cancel = HoverButton(
-            f_btns, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Cancelar", bg=COLOR_BG_CARD, fg=COLOR_TEXT_MUTED,
+            f_btns, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Cancelar", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_SECONDARY,
             bd=1, relief="solid", font=("Segoe UI", 8), padx=10, pady=4,
             command=self.on_cancel
         )
@@ -1195,8 +1352,8 @@ class DriveCustomizeDialog(tk.Toplevel):
 
         btn_ok_text = "Mapear Unidade" if is_mapping else "Salvar Alterações"
         btn_ok = HoverButton(
-            f_btns, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text=btn_ok_text, bg=COLOR_ACCENT, fg="#ffffff",
+            f_btns, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text=btn_ok_text, bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT,
             bd=1, relief="solid", font=("Segoe UI", 8, "bold"), padx=14, pady=4,
             command=self.on_ok
         )
@@ -1577,13 +1734,26 @@ class FlowFrame(tk.Frame):
 # APLICATIVO PRINCIPAL (APP FRAMEWORK)
 # ==========================================
 class App(tk.Tk):
-    def __init__(self):
+    def __init__(self, portable_mode=False):
         super().__init__()
-        
+        self.portable_mode = bool(portable_mode)
+        if self.portable_mode:
+            p_root, p_files, p_dirs = get_portable_runtime_info()
+            self.portable_root_dir = p_root
+            self.portable_exclude_files = p_files
+            self.portable_exclude_dirs = p_dirs
+            self.portable_exclude_paths = p_files | p_dirs
+        else:
+            self.portable_root_dir = ""
+            self.portable_exclude_files = set()
+            self.portable_exclude_dirs = set()
+            self.portable_exclude_paths = set()
+
         # Evitar sobreposição de ícone pelo Python na barra de tarefas (Windows)
         if sys.platform == "win32":
             try:
-                myappid = f'mpfolders.workflowbackup.app.{APP_VERSION}'
+                app_id_slug = "mpfolders.card.portable" if self.portable_mode else "mpfolders.workflowbackup.app"
+                myappid = f'{app_id_slug}.{APP_VERSION}'
                 ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
             except Exception:
                 pass
@@ -1633,30 +1803,50 @@ class App(tk.Tk):
         self.var_netdrive_password = tk.StringVar(value="")
         self.mapped_drives_cache = []
 
+        # Flags de estado globais para proteção de fechamento e cancelamento
+        self.clean_is_running = False
+        self.renamer_is_running = False
+        self.backup_is_running = False
+        self.backup_stop_event = threading.Event()
+        self.backup_process = None
+        self._disk_calc_after_id = None
+        self._disk_calc_token = 0
+
         self.load_config()  # Carrega as pastas, geometrias e sashes salvas anteriormente
 
-        self.title(f"MPFolders v{APP_VERSION} - Workflow, Backup & Gerenciador")
+        if self.portable_mode:
+            self.title(f"MPFolders Card v{APP_VERSION} — Portable (Cartão & Comparador)")
+        else:
+            self.title(f"MPFolders v{APP_VERSION} - Workflow, Backup & Gerenciador")
         self.geometry(self.window_geometry)
         self.configure(bg=COLOR_BG_DARK)
         self.minsize(1000, 700)
-        round_window_corners(self)
-        
+        apply_windows_chrome(self)
+
         self.bind("<Configure>", self._on_configure)
-        
-        if self.window_state in ("maximized", "zoomed"):
-            self.after(50, lambda: self.state("zoomed"))
-        elif self.window_state in ("minimized", "iconic"):
-            self.after(50, lambda: self.iconify())
-        
-        # Carregar ícone da janela (se disponível)
+        self.after(50, self._apply_initial_window_state)
+
+        # Carregar ícone da janela de forma cross-platform
         if getattr(sys, 'frozen', False):
             asset_dir = sys._MEIPASS
         else:
             asset_dir = os.path.dirname(os.path.abspath(__file__))
-            
-        icon_path = os.path.join(asset_dir, 'icon.ico')
-        if os.path.exists(icon_path):
-            self.iconbitmap(icon_path)
+
+        if sys.platform == "win32":
+            icon_path = os.path.join(asset_dir, 'icon.ico')
+            if os.path.exists(icon_path):
+                try:
+                    self.iconbitmap(icon_path)
+                except Exception:
+                    pass
+
+        png_path = os.path.join(asset_dir, 'icon.png')
+        if os.path.exists(png_path):
+            try:
+                self._app_icon_photo = tk.PhotoImage(file=png_path)
+                self.iconphoto(True, self._app_icon_photo)
+            except Exception:
+                pass
 
         # Fila para comunicação de threads (evita travamento da GUI)
         self.log_queue = queue.Queue()
@@ -1671,86 +1861,120 @@ class App(tk.Tk):
         # Vincula o fechamento da janela ao salvamento de dados finais
         self.protocol("WM_DELETE_WINDOW", self.on_close)
 
+    def _apply_initial_window_state(self):
+        try:
+            if self.window_state in ("maximized", "zoomed"):
+                if sys.platform == "win32":
+                    self.state("zoomed")
+                else:
+                    try:
+                        self.attributes("-zoomed", True)
+                    except Exception:
+                        self.state("zoomed")
+            elif self.window_state in ("minimized", "iconic"):
+                self.iconify()
+        except Exception:
+            pass
+
+    def _set_global_status(self, text):
+        if hasattr(self, "lbl_global_status"):
+            try:
+                self.lbl_global_status.config(text=text)
+            except Exception:
+                pass
+
     def setup_styles(self):
         style = ttk.Style()
         style.theme_use('clam')
 
-        # Configurações globais de estilos customizados para simular app moderno
+        # Configurações globais — Antigravity Graphite Monochrome
         style.configure(".", background=COLOR_BG_DARK, foreground=COLOR_TEXT_PRIMARY)
         style.configure("TFrame", background=COLOR_BG_DARK)
-        
+
         # Abas (Notebook)
-        style.configure("TNotebook", background=COLOR_BG_DARK, borderwidth=0)
-        style.configure("TNotebook.Tab", background=COLOR_BG_CARD, foreground=COLOR_TEXT_MUTED, 
-                        padding=[12, 5], font=("Segoe UI", 9, "bold"), borderwidth=0)
-        style.map("TNotebook.Tab", 
-                  background=[("selected", COLOR_ACCENT), ("active", COLOR_BORDER)],
-                  foreground=[("selected", "#ffffff"), ("active", COLOR_TEXT_PRIMARY)])
+        style.configure("TNotebook", background=COLOR_BG_DARK, borderwidth=0, tabmargins=[0, 2, 0, 0])
+        style.configure("TNotebook.Tab", background=COLOR_BG_ELEVATED, foreground=COLOR_TEXT_SECONDARY,
+                        padding=[14, 6], font=("Segoe UI", 9, "bold"), borderwidth=0)
+        style.map("TNotebook.Tab",
+                  background=[("selected", COLOR_ACCENT), ("active", COLOR_BORDER_STRONG)],
+                  foreground=[("selected", COLOR_ON_ACCENT), ("active", COLOR_TEXT_PRIMARY)])
 
         # LabelFrames
-        style.configure("TLabelframe", background=COLOR_BG_CARD, foreground=COLOR_ACCENT, 
-                        borderwidth=1, bordercolor=COLOR_BORDER)
-        style.configure("TLabelframe.Label", background=COLOR_BG_CARD, foreground=COLOR_ACCENT, 
-                        font=("Segoe UI", 10, "bold"))
+        style.configure("TLabelframe", background=COLOR_BG_CARD, foreground=COLOR_TEXT_PRIMARY,
+                        borderwidth=1, bordercolor=COLOR_BORDER, relief="solid")
+        style.configure("TLabelframe.Label", background=COLOR_BG_CARD, foreground=COLOR_TEXT_PRIMARY,
+                        font=("Segoe UI", 9, "bold"))
 
         # Labels de base
         style.configure("TLabel", background=COLOR_BG_CARD, foreground=COLOR_TEXT_PRIMARY)
-        style.configure("Header.TLabel", background=COLOR_BG_DARK, foreground=COLOR_ACCENT, 
-                        font=("Segoe UI", 14, "bold"))
-        style.configure("Sub.TLabel", background=COLOR_BG_DARK, foreground=COLOR_TEXT_MUTED, 
+        style.configure("Header.TLabel", background=COLOR_BG_DARK, foreground=COLOR_TEXT_PRIMARY,
+                        font=("Segoe UI", 13, "bold"))
+        style.configure("Sub.TLabel", background=COLOR_BG_DARK, foreground=COLOR_TEXT_SECONDARY,
                         font=("Segoe UI", 9))
 
-        # Estilo para Comboboxes (corrige bug de fundo branco no modo readonly)
-        style.configure("TCombobox", 
-                        fieldbackground=COLOR_BG_INPUT, 
-                        background=COLOR_BG_DARK, 
+        # Combobox & Spinbox (corrige fundo claro no modo readonly)
+        style.configure("TCombobox",
+                        fieldbackground=COLOR_BG_INPUT,
+                        background=COLOR_BG_ELEVATED,
                         foreground=COLOR_TEXT_PRIMARY,
                         arrowcolor=COLOR_TEXT_PRIMARY,
                         bordercolor=COLOR_BORDER,
-                        lightcolor=COLOR_BG_DARK,
-                        darkcolor=COLOR_BG_DARK)
-        style.map("TCombobox", 
+                        lightcolor=COLOR_BG_ELEVATED,
+                        darkcolor=COLOR_BG_INPUT)
+        style.map("TCombobox",
                   fieldbackground=[("readonly", COLOR_BG_INPUT)],
-                  foreground=[("readonly", COLOR_TEXT_PRIMARY)])
+                  foreground=[("readonly", COLOR_TEXT_PRIMARY)],
+                  selectbackground=[("readonly", COLOR_BG_SELECTION)],
+                  selectforeground=[("readonly", COLOR_TEXT_PRIMARY)])
 
-        # Barra de Rolagem Vertical (Dark)
+        style.configure("TSpinbox",
+                        fieldbackground=COLOR_BG_INPUT,
+                        background=COLOR_BG_ELEVATED,
+                        foreground=COLOR_TEXT_PRIMARY,
+                        arrowcolor=COLOR_TEXT_PRIMARY,
+                        bordercolor=COLOR_BORDER,
+                        lightcolor=COLOR_BG_ELEVATED,
+                        darkcolor=COLOR_BG_INPUT)
+
+        # Barra de Rolagem Vertical (Graphite)
         style.configure("Vertical.TScrollbar",
-                        background=COLOR_BG_CARD,
+                        background=COLOR_BG_ELEVATED,
                         troughcolor=COLOR_BG_DARK,
                         bordercolor=COLOR_BG_DARK,
-                        arrowcolor=COLOR_TEXT_MUTED)
+                        arrowcolor=COLOR_TEXT_SECONDARY)
         style.map("Vertical.TScrollbar",
-                  background=[("active", COLOR_ACCENT), ("pressed", COLOR_ACCENT_HOVER)],
-                  arrowcolor=[("active", COLOR_ACCENT)])
+                  background=[("active", COLOR_BORDER_STRONG), ("pressed", COLOR_ACCENT)],
+                  arrowcolor=[("active", COLOR_TEXT_PRIMARY)])
 
-        # Barra de Rolagem Horizontal (Dark)
+        # Barra de Rolagem Horizontal (Graphite)
         style.configure("Horizontal.TScrollbar",
-                        background=COLOR_BG_CARD,
+                        background=COLOR_BG_ELEVATED,
                         troughcolor=COLOR_BG_DARK,
                         bordercolor=COLOR_BG_DARK,
-                        arrowcolor=COLOR_TEXT_MUTED)
+                        arrowcolor=COLOR_TEXT_SECONDARY)
         style.map("Horizontal.TScrollbar",
-                  background=[("active", COLOR_ACCENT), ("pressed", COLOR_ACCENT_HOVER)],
-                  arrowcolor=[("active", COLOR_ACCENT)])
+                  background=[("active", COLOR_BORDER_STRONG), ("pressed", COLOR_ACCENT)],
+                  arrowcolor=[("active", COLOR_TEXT_PRIMARY)])
 
-        # Treeview (Dark Theme)
+        # Treeview (Graphite Monochrome)
         style.configure("Treeview",
                         background=COLOR_BG_CARD,
                         foreground=COLOR_TEXT_PRIMARY,
                         fieldbackground=COLOR_BG_CARD,
-                        rowheight=25,
+                        rowheight=28,
                         bordercolor=COLOR_BORDER,
                         borderwidth=0)
         style.configure("Treeview.Heading",
-                        background=COLOR_BG_INPUT,
-                        foreground=COLOR_ACCENT,
+                        background=COLOR_BG_ELEVATED,
+                        foreground=COLOR_TEXT_PRIMARY,
                         relief="flat",
+                        padding=[6, 4],
                         font=("Segoe UI", 9, "bold"))
         style.map("Treeview.Heading",
-                  background=[("active", COLOR_BORDER)],
-                  foreground=[("active", COLOR_TEXT_PRIMARY)])
+                  background=[("active", COLOR_BORDER_STRONG)],
+                  foreground=[("active", COLOR_ACCENT_HOVER)])
         style.map("Treeview",
-                  background=[("selected", "#2a3d34")],
+                  background=[("selected", COLOR_BG_SELECTION)],
                   foreground=[("selected", COLOR_TEXT_PRIMARY)])
 
         # Progressbar
@@ -1762,54 +1986,145 @@ class App(tk.Tk):
                         darkcolor=COLOR_ACCENT)
 
     def build_ui(self):
-        # Header Superior do App
+        # Header Superior Compacto (Linha Única)
         header_frame = tk.Frame(self, bg=COLOR_BG_DARK, pady=6, padx=15)
         header_frame.pack(fill=tk.X)
-        
-        lbl_title = ttk.Label(header_frame, text=f"MPFolders v{APP_VERSION}", style="Header.TLabel")
-        lbl_title.pack(anchor="w")
-        
-        lbl_sub = ttk.Label(header_frame, text="Workflow & Projetos - Ferramenta portátil integrada para automação, comparação e segurança.", style="Sub.TLabel")
-        lbl_sub.pack(anchor="w")
 
-        lbl_sub = ttk.Label(header_frame, text="Paulo Fernando de M. E. @ Gandget S&P © Todos os direitos reservados ", style="Sub.TLabel")
-        lbl_sub.pack(anchor="w")
+        header_row = tk.Frame(header_frame, bg=COLOR_BG_DARK)
+        header_row.pack(fill=tk.X)
+
+        if self.portable_mode:
+            lbl_title = ttk.Label(header_row, text="MPFolders Card", style="Header.TLabel")
+            lbl_title.pack(side=tk.LEFT)
+
+            lbl_ver = tk.Label(
+                header_row, text=f"v{APP_VERSION}",
+                bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_SECONDARY,
+                font=("Segoe UI", 8, "bold"), padx=6, pady=1
+            )
+            lbl_ver.pack(side=tk.LEFT, padx=(8, 4))
+
+            lbl_port = tk.Label(
+                header_row, text="PORTABLE",
+                bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT,
+                font=("Segoe UI", 7, "bold"), padx=6, pady=1
+            )
+            lbl_port.pack(side=tk.LEFT, padx=(0, 8))
+
+            lbl_sub = ttk.Label(
+                header_row,
+                text="·  Ingestão de Cartão & Comparação",
+                style="Sub.TLabel"
+            )
+            lbl_sub.pack(side=tk.LEFT)
+        else:
+            lbl_title = ttk.Label(header_row, text="MPFolders", style="Header.TLabel")
+            lbl_title.pack(side=tk.LEFT)
+
+            lbl_ver = tk.Label(
+                header_row, text=f"v{APP_VERSION}",
+                bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_SECONDARY,
+                font=("Segoe UI", 8, "bold"), padx=6, pady=1
+            )
+            lbl_ver.pack(side=tk.LEFT, padx=(8, 8))
+
+            lbl_sub = ttk.Label(
+                header_row,
+                text="·  Workflow, Backup & Gestão de Projetos",
+                style="Sub.TLabel"
+            )
+            lbl_sub.pack(side=tk.LEFT)
+
+        # Barra de Status Inferior Fixa (24px)
+        footer_border = tk.Frame(self, bg=COLOR_BORDER, height=1)
+        footer_border.pack(side=tk.BOTTOM, fill=tk.X)
+
+        footer_bar = tk.Frame(self, bg=COLOR_BG_CARD, padx=15, pady=4)
+        footer_bar.pack(side=tk.BOTTOM, fill=tk.X)
+
+        initial_status = (
+            f"Modo Portable (Zero Rastro) · Origem: {self.portable_root_dir}"
+            if self.portable_mode else "Pronto · Antigravity Graphite"
+        )
+        self.lbl_global_status = tk.Label(
+            footer_bar,
+            text=initial_status,
+            bg=COLOR_BG_CARD, fg=COLOR_TEXT_SECONDARY, font=("Segoe UI", 8), anchor="w"
+        )
+        self.lbl_global_status.pack(side=tk.LEFT)
+
+        lbl_copy = tk.Label(
+            footer_bar,
+            text="Paulo Fernando de M. E. @ Gandget S&P © Todos os direitos reservados",
+            bg=COLOR_BG_CARD, fg=COLOR_TEXT_MUTED, font=("Segoe UI", 8), anchor="e"
+        )
+        lbl_copy.pack(side=tk.RIGHT)
 
         # Container Principal de Abas
         self.notebook = ttk.Notebook(self)
-        self.notebook.pack(fill=tk.BOTH, expand=True, padx=15, pady=5)
+        self.notebook.pack(fill=tk.BOTH, expand=True, padx=15, pady=(4, 6))
 
-        # Abas Individuais
-        self.tab_creator = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
-        self.tab_cleaner = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
-        self.tab_backup = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
-        self.tab_renamer = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
-        self.tab_card_copy = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
-        self.tab_diff = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
-        self.tab_netdrive = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
+        if self.portable_mode:
+            self.tab_card_copy = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
+            self.tab_diff = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
 
-        self.notebook.add(self.tab_creator, text=" Pastas ")
-        self.notebook.add(self.tab_cleaner, text=" Limpar Pastas ")
-        self.notebook.add(self.tab_backup, text=" Backup ")
-        self.notebook.add(self.tab_renamer, text=" Renomeador ")
-        self.notebook.add(self.tab_card_copy, text=" Copia do Cartão ")
-        self.notebook.add(self.tab_diff, text=" Comparar Pastas ")
-        self.notebook.add(self.tab_netdrive, text=" Unidades de Rede ")
+            self.notebook.add(self.tab_card_copy, text=" Copia do Cartão ")
+            self.notebook.add(self.tab_diff, text=" Comparar Pastas ")
 
-        # Inicialização das Interfaces de cada aba
-        self.init_tab_creator()
-        self.init_tab_cleaner()
-        self.init_tab_backup()
-        self.init_tab_renamer()
-        self.init_tab_card_copy()
-        self.init_tab_diff()
-        self.init_tab_netdrive()
+            self.init_tab_card_copy()
+            self.init_tab_diff()
+
+            if self.portable_root_dir:
+                self.var_card_src.set(self.portable_root_dir)
+                self.var_diff_dir_a.set(self.portable_root_dir)
+        else:
+            # Abas Individuais
+            self.tab_creator = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
+            self.tab_cleaner = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
+            self.tab_backup = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
+            self.tab_renamer = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
+            self.tab_card_copy = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
+            self.tab_diff = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
+            self.tab_netdrive = tk.Frame(self.notebook, bg=COLOR_BG_DARK)
+
+            self.notebook.add(self.tab_creator, text=" Pastas ")
+            self.notebook.add(self.tab_cleaner, text=" Limpar Pastas ")
+            self.notebook.add(self.tab_backup, text=" Backup ")
+            self.notebook.add(self.tab_renamer, text=" Renomeador ")
+            self.notebook.add(self.tab_card_copy, text=" Copia do Cartão ")
+            self.notebook.add(self.tab_diff, text=" Comparar Pastas ")
+            self.notebook.add(self.tab_netdrive, text=" Unidades de Rede ")
+
+            # Inicialização das Interfaces de cada aba
+            self.init_tab_creator()
+            self.init_tab_cleaner()
+            self.init_tab_backup()
+            self.init_tab_renamer()
+            self.init_tab_card_copy()
+            self.init_tab_diff()
+            self.init_tab_netdrive()
 
     # =========================================================================
     # PERSISTÊNCIA DAS CONFIGURAÇÕES DO USUÁRIO
     # =========================================================================
     def load_config(self):
         """Carrega do arquivo json local, se houver falhas inicia com a estrutura original"""
+        if getattr(self, "portable_mode", False):
+            self.templates = {"Padrão": list(DEFAULT_STRUCTURE)}
+            self.active_template = "Padrão"
+            self.window_state = "normal"
+            self.window_geometry = "1080x740"
+            self.sash_creator = 410
+            self.sash_cleaner = 370
+            self.sash_backup = 380
+            self.sash_renamer = 390
+            self.sash_card_copy = 390
+            self.sash_diff = 400
+            self.sash_netdrive = 400
+            self.last_normal_geometry = self.window_geometry
+            self.custom_folders = list(self.templates["Padrão"])
+            return
+
         try:
             if os.path.exists(self.config_filepath):
                 with open(self.config_filepath, "r", encoding="utf-8") as f:
@@ -1869,6 +2184,8 @@ class App(tk.Tk):
 
     def save_config(self):
         """Salva a lista atualizada de pastas no arquivo de configuração"""
+        if getattr(self, "portable_mode", False):
+            return
         try:
             self.templates[self.active_template] = list(self.custom_folders)
             
@@ -1964,7 +2281,43 @@ class App(tk.Tk):
             pass
 
     def on_close(self):
-        """Método executado antes do encerramento final"""
+        """Método executado antes do encerramento final, protegendo operações em andamento"""
+        active_ops = []
+        if getattr(self, "clean_is_running", False):
+            active_ops.append("Limpeza de Pastas")
+        if getattr(self, "backup_is_running", False):
+            active_ops.append("Backup Incremental")
+        if getattr(self, "renamer_is_running", False):
+            active_ops.append("Renomeação em Lote")
+        if getattr(self, "card_copy_running", False):
+            active_ops.append("Cópia do Cartão")
+        if getattr(self, "diff_is_running", False):
+            active_ops.append("Comparação de Pastas")
+        if getattr(self, "diff_is_copying", False):
+            active_ops.append("Sincronização/Cópia do Comparador")
+
+        if active_ops:
+            ops_str = "\n• ".join(active_ops)
+            confirm = messagebox.askyesno(
+                "Operações em Andamento",
+                f"As seguintes operações ainda estão em execução:\n\n• {ops_str}\n\n"
+                "Deseja interromper as tarefas e fechar o MPFolders?",
+                icon="warning",
+                parent=self
+            )
+            if not confirm:
+                return
+            self.backup_stop_event.set()
+            self.diff_stop_event.set()
+            self.diff_stop_copy_event.set()
+            self.card_copy_cancel = True
+            proc = getattr(self, "backup_process", None)
+            if proc and proc.poll() is None:
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
+
         self.save_config()
         self.destroy()
 
@@ -1976,11 +2329,27 @@ class App(tk.Tk):
         self.paned_creator = tk.PanedWindow(self.tab_creator, orient=tk.HORIZONTAL, bg=COLOR_BORDER, bd=0, sashwidth=6, sashrelief="flat", showhandle=True, handlesize=8, handlepad=8)
         self.paned_creator.pack(fill=tk.BOTH, expand=True)
 
-        left_panel = ScrollablePanel(self.paned_creator, bg=COLOR_BG_DARK, width=410)
+        left_container = tk.Frame(self.paned_creator, bg=COLOR_BG_DARK, width=410)
+        left_panel = ScrollablePanel(left_container, bg=COLOR_BG_DARK, width=410)
         right_panel = ttk.LabelFrame(self.paned_creator, text=" Árvore Estrutural do Projeto ")
-        
-        self.paned_creator.add(left_panel, minsize=380)
+
+        self.paned_creator.add(left_container, minsize=380)
         self.paned_creator.add(right_panel, minsize=420)
+
+        # Rodapé fixo de ações (Tab 1)
+        f_actions_sep = tk.Frame(left_container, bg=COLOR_BORDER, height=1)
+        f_actions_sep.pack(side=tk.BOTTOM, fill=tk.X)
+        f_actions = tk.Frame(left_container, bg=COLOR_BG_DARK)
+        f_actions.pack(side=tk.BOTTOM, fill=tk.X, padx=15, pady=(8, 12))
+
+        btn_run_creator = RoundedButton(
+            f_actions, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text="Criar Estrutura de Pastas", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT,
+            font=("Segoe UI", 10, "bold"), height=40, command=self.execute_create_project
+        )
+        btn_run_creator.pack(fill=tk.X)
+
+        left_panel.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         # --- PAINEL DE ENTRADAS ---
         lf_inputs = ttk.LabelFrame(left_panel.content, text=" Detalhes do Novo Projeto ")
@@ -2018,8 +2387,8 @@ class App(tk.Tk):
         tk.Entry(date_container, textvariable=self.var_year, width=6, bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid", insertbackground=COLOR_TEXT_PRIMARY, justify="center", font=("Segoe UI", 9, "bold")).pack(side=tk.LEFT, padx=1)
 
         btn_datepicker = HoverButton(
-            date_container, hover_bg=COLOR_ACCENT, hover_fg="#ffffff",
-            text=" Abrir Calendário ", bg=COLOR_BORDER, fg=COLOR_TEXT_PRIMARY, bd=0,
+            date_container, hover_bg=COLOR_ACCENT, hover_fg=COLOR_ON_ACCENT,
+            text=" Abrir Calendário ", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=0,
             font=("Segoe UI", 8, "bold"), height=1, command=self.open_datepicker_modal
         )
         btn_datepicker.pack(side=tk.LEFT, padx=10)
@@ -2047,14 +2416,6 @@ class App(tk.Tk):
         self.lbl_path_preview.insert(tk.END, "Preencha os dados acima para visualizar o caminho...")
         self.lbl_path_preview.config(state=tk.DISABLED)
 
-        # Botão de Execução
-        btn_run_creator = RoundedButton(
-            left_panel.content, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text="Criar Estrutura de Pastas", bg=COLOR_ACCENT, fg="#ffffff",
-            font=("Segoe UI", 10, "bold"), height=42, command=self.execute_create_project
-        )
-        btn_run_creator.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(5, 15))
-
         # Ligar listeners para atualizar o preview dinamicamente
         for var in (self.var_creator_root, self.var_day, self.var_month, self.var_year, self.var_client, self.var_project_name):
             var.trace_add("write", lambda *args: self.update_path_preview())
@@ -2075,15 +2436,15 @@ class App(tk.Tk):
         self.combo_templates.bind("<<ComboboxSelected>>", self.on_template_selected)
 
         btn_save_template = HoverButton(
-            templates_bar, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text="Salvar Modelo", bg=COLOR_ACCENT, fg="#ffffff", bd=0,
+            templates_bar, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text="Salvar Modelo", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT, bd=0,
             font=("Segoe UI", 8, "bold"), command=self.save_template_as
         )
         btn_save_template.pack(side=tk.LEFT, padx=2, pady=2)
 
         btn_del_template = HoverButton(
-            templates_bar, hover_bg=COLOR_BORDER, hover_fg=COLOR_DANGER,
-            text=" X ", bg=COLOR_BG_DARK, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            templates_bar, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_DANGER,
+            text=" X ", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 9, "bold"), width=3, command=self.delete_current_template
         )
         btn_del_template.pack(side=tk.LEFT, padx=2, pady=2)
@@ -2093,57 +2454,37 @@ class App(tk.Tk):
         toolbar_tree.pack(fill=tk.X, padx=15, pady=5)
         
         btn_chk_all = HoverButton(
-            toolbar_tree, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Marcar Tudo", bg=COLOR_BG_DARK, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            toolbar_tree, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Marcar Tudo", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=self.check_all_folders
         )
         btn_chk_all.pack(side=tk.LEFT, padx=3, pady=2)
 
         btn_unchk_all = HoverButton(
-            toolbar_tree, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Desmarcar Tudo", bg=COLOR_BG_DARK, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            toolbar_tree, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Desmarcar Tudo", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=self.uncheck_all_folders
         )
         btn_unchk_all.pack(side=tk.LEFT, padx=3, pady=2)
 
         btn_clear_all = HoverButton(
-            toolbar_tree, hover_bg=COLOR_BORDER, hover_fg=COLOR_DANGER,
-            text="Limpar Tudo", bg=COLOR_BG_DARK, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            toolbar_tree, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_DANGER,
+            text="Limpar Tudo", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=self.clear_all_folders
         )
         btn_clear_all.pack(side=tk.LEFT, padx=3, pady=2)
 
         btn_add_cust = HoverButton(
-            toolbar_tree, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text=" + ", bg=COLOR_ACCENT, fg="#ffffff", bd=0,
+            toolbar_tree, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text=" + ", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT, bd=0,
             font=("Segoe UI", 10, "bold"), width=3, command=self.add_custom_folder_path
         )
         btn_add_cust.pack(side=tk.RIGHT, padx=3, pady=2)
 
-        # Scrollable Frame para a Árvore de Diretórios
-        canvas_scroll = tk.Canvas(right_panel, bg=COLOR_BG_CARD, highlightthickness=0)
-        scrollbar_y = ttk.Scrollbar(right_panel, orient="vertical", command=canvas_scroll.yview)
-        self.scroll_frame = tk.Frame(canvas_scroll, bg=COLOR_BG_CARD)
-
-        canvas_window = canvas_scroll.create_window((0, 0), window=self.scroll_frame, anchor="nw")
-        
-        def configure_scroll_frame(e):
-            canvas_scroll.configure(scrollregion=canvas_scroll.bbox("all"))
-            # Make the frame fill the canvas width
-            canvas_scroll.itemconfig(canvas_window, width=e.width)
-
-        canvas_scroll.bind("<Configure>", configure_scroll_frame)
-        canvas_scroll.configure(yscrollcommand=scrollbar_y.set)
-
-        # Suporte a rolagem com o Scroll do Mouse
-        def _on_mousewheel(event):
-            canvas_scroll.yview_scroll(int(-1 * (event.delta / 120)), "units")
-
-        canvas_scroll.bind("<Enter>", lambda e: canvas_scroll.bind_all("<MouseWheel>", _on_mousewheel))
-        canvas_scroll.bind("<Leave>", lambda e: canvas_scroll.unbind_all("<MouseWheel>"))
-
-        canvas_scroll.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(15, 0), pady=(5, 15))
-        scrollbar_y.pack(side=tk.RIGHT, fill=tk.Y, pady=(5, 15), padx=(0, 15))
+        # ScrollablePanel para a Árvore de Diretórios (sem bind_all/unbind_all destrutivo)
+        tree_scroller = ScrollablePanel(right_panel, bg=COLOR_BG_CARD)
+        tree_scroller.pack(fill=tk.BOTH, expand=True, padx=15, pady=(5, 15))
+        self.scroll_frame = tree_scroller.content
 
         # Inicializa lista de checkboxes baseando-se nas configurações locais carregadas
         self.checkbox_vars = {}
@@ -2507,11 +2848,35 @@ class App(tk.Tk):
         self.paned_cleaner = tk.PanedWindow(self.tab_cleaner, orient=tk.HORIZONTAL, bg=COLOR_BORDER, bd=0, sashwidth=6, sashrelief="flat", showhandle=True, handlesize=8, handlepad=8)
         self.paned_cleaner.pack(fill=tk.BOTH, expand=True)
 
-        left_panel = ScrollablePanel(self.paned_cleaner, bg=COLOR_BG_DARK, width=370)
+        left_container = tk.Frame(self.paned_cleaner, bg=COLOR_BG_DARK, width=370)
+        left_panel = ScrollablePanel(left_container, bg=COLOR_BG_DARK, width=370)
         right_panel = ttk.LabelFrame(self.paned_cleaner, text=" Terminal de Limpeza & Relatório ")
-        
-        self.paned_cleaner.add(left_panel, minsize=350)
+
+        self.paned_cleaner.add(left_container, minsize=350)
         self.paned_cleaner.add(right_panel, minsize=400)
+
+        # Rodapé fixo de ações (Tab 2)
+        f_actions_sep = tk.Frame(left_container, bg=COLOR_BORDER, height=1)
+        f_actions_sep.pack(side=tk.BOTTOM, fill=tk.X)
+        f_actions = tk.Frame(left_container, bg=COLOR_BG_DARK)
+        f_actions.pack(side=tk.BOTTOM, fill=tk.X, padx=15, pady=(8, 12))
+
+        btn_simulate_clean = RoundedButton(
+            f_actions, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Simular Limpeza (Seguro)", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY,
+            border_color=COLOR_BORDER_STRONG, font=("Segoe UI", 9, "bold"), height=36,
+            command=self.run_clean_simulation
+        )
+        btn_simulate_clean.pack(fill=tk.X, pady=(0, 6))
+
+        btn_run_clean = RoundedButton(
+            f_actions, hover_bg=COLOR_DANGER_HOVER, hover_fg=COLOR_TEXT_PRIMARY,
+            text="EXECUTAR LIMPEZA AGORA", bg=COLOR_DANGER_BG, fg=COLOR_TEXT_PRIMARY,
+            font=("Segoe UI", 9, "bold"), height=38, command=self.run_clean_real
+        )
+        btn_run_clean.pack(fill=tk.X)
+
+        left_panel.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         # --- Opções de Configuração ---
         lf_clean_opts = ttk.LabelFrame(left_panel.content, text=" Configurações de Limpeza ")
@@ -2523,8 +2888,8 @@ class App(tk.Tk):
         entry_clean.pack(fill=tk.X, padx=8, pady=2)
         
         btn_browse_clean = HoverButton(
-            lf_clean_opts, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Procurar Pasta", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            lf_clean_opts, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Procurar Pasta", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=self.browse_clean_dir
         )
         btn_browse_clean.pack(anchor="e", padx=8, pady=4)
@@ -2534,11 +2899,11 @@ class App(tk.Tk):
         self.var_clean_temp_files = tk.BooleanVar(value=False)
 
         cb_empty = tk.Checkbutton(lf_clean_opts, text="Remover pastas vazias recursivamente", variable=self.var_clean_empty_dirs, 
-                                  bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
+                                  bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
         cb_empty.pack(anchor="w", padx=8, pady=4)
 
         cb_temp = tk.Checkbutton(lf_clean_opts, text="Remover arquivos inúteis/temp (Ex: Thumbs.db)", variable=self.var_clean_temp_files, 
-                                 bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
+                                 bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
         cb_temp.pack(anchor="w", padx=8, pady=4)
 
         # Bypass de Proteção do System
@@ -2554,42 +2919,28 @@ class App(tk.Tk):
 
         # Nota de Segurança
         note_frame = tk.Frame(left_panel.content, bg=COLOR_BG_CARD, bd=1, relief="solid", highlightthickness=0)
-        note_frame.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(0, 10))
+        note_frame.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(0, 15))
         
         lbl_note_title = ttk.Label(note_frame, text="SEGURANÇA EM PRIMEIRO LUGAR", font=("Segoe UI", 9, "bold"), foreground=COLOR_WARNING)
         lbl_note_title.pack(anchor="w", padx=8, pady=(8, 2))
         
-        lbl_note_desc = tk.Text(note_frame, wrap=tk.WORD, bg=COLOR_BG_CARD, fg=COLOR_TEXT_MUTED, bd=0, font=("Segoe UI", 9), height=7)
+        lbl_note_desc = tk.Text(note_frame, wrap=tk.WORD, bg=COLOR_BG_CARD, fg=COLOR_TEXT_SECONDARY, bd=0, font=("Segoe UI", 9), height=7)
         lbl_note_desc.pack(fill=tk.X, padx=8, pady=(0, 8))
         lbl_note_desc.insert(tk.END, "Esta ferramenta nunca apaga arquivos de dados sem sua instrução.\n\n"
                                      "1. Use 'Simular Limpeza' para fazer um Dry-Run. O terminal listará tudo o que será deletado, sem alterar o disco.\n\n"
                                      "2. Modo Bypass: Permite rodar a limpeza recursiva em drives principais de armazenamento ou diretórios internos sensíveis do OS.")
         lbl_note_desc.config(state=tk.DISABLED)
 
-        # Botões de Ação
-        btn_simulate_clean = RoundedButton(
-            left_panel.content, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Simular Limpeza (Seguro)", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY,
-            font=("Segoe UI", 9, "bold"), height=40, command=self.run_clean_simulation
-        )
-        btn_simulate_clean.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(5, 4))
-
-        btn_run_clean = RoundedButton(
-            left_panel.content, hover_bg="#d93847", hover_fg="#ffffff",
-            text="EXECUTAR LIMPEZA AGORA", bg=COLOR_DANGER, fg="#ffffff",
-            font=("Segoe UI", 9, "bold"), height=40, command=self.run_clean_real
-        )
-        btn_run_clean.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(4, 15))
-
         # --- Terminal de Saída de Log ---
-        self.clean_terminal = tk.Text(right_panel, bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY, insertbackground=COLOR_TEXT_PRIMARY, font=("Consolas", 9))
+        self.clean_terminal = tk.Text(right_panel, bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY, insertbackground=COLOR_TEXT_PRIMARY, font=("Consolas", 9), bd=0)
         self.clean_terminal.pack(fill=tk.BOTH, expand=True, padx=15, pady=15)
         
         # Tags de cores no terminal
-        self.clean_terminal.tag_config("green", foreground=COLOR_ACCENT)
+        self.clean_terminal.tag_config("green", foreground=COLOR_SUCCESS)
         self.clean_terminal.tag_config("red", foreground=COLOR_DANGER)
         self.clean_terminal.tag_config("warning", foreground=COLOR_WARNING)
         self.clean_terminal.tag_config("normal", foreground=COLOR_TEXT_PRIMARY)
+        self.clean_terminal.config(state=tk.DISABLED)
         
         self.log_clean("Sistema pronto para análise de diretórios.\nSelecione um diretório de trabalho e escolha 'Simular' ou 'Executar'.")
 
@@ -2616,14 +2967,21 @@ class App(tk.Tk):
                 self.var_bypass_protection.set(False)
 
     def log_clean(self, msg, tag="normal", scroll=True):
+        self.clean_terminal.config(state=tk.NORMAL)
         self.clean_terminal.insert(tk.END, msg + "\n", tag)
         if scroll:
             self.clean_terminal.see(tk.END)
+        self.clean_terminal.config(state=tk.DISABLED)
+
+    def _clear_clean_terminal(self):
+        self.clean_terminal.config(state=tk.NORMAL)
+        self.clean_terminal.delete("1.0", tk.END)
+        self.clean_terminal.config(state=tk.DISABLED)
 
     def is_protected_path(self, path):
         # Se o bypass manual estiver ativo na interface, ignora a restrição
         if self.var_bypass_protection.get():
-            self.log_queue.put(("[AVISO] Bypass ativo. Ignorando checagens de proteção de pastas!", "warning"))
+            self.log_queue.put(("[AVISO] Bypass ativo. Ignorando checagens de proteção de pastas!", "warning", "cleaner"))
             return False
 
         path = os.path.normpath(path).lower()
@@ -2636,6 +2994,8 @@ class App(tk.Tk):
         return False
 
     def run_clean_simulation(self):
+        if getattr(self, "clean_is_running", False):
+            return
         target = self.var_clean_dir.get().strip()
         if not target or not os.path.exists(target):
             messagebox.showerror("Erro", "Diretório selecionado inválido ou inexistente.", parent=self)
@@ -2645,14 +3005,18 @@ class App(tk.Tk):
             messagebox.showerror("Ação Bloqueada", "Por segurança, não é permitido realizar limpeza em diretórios do sistema ou raiz do drive.", parent=self)
             return
 
-        self.clean_terminal.delete("1.0", tk.END)
+        self._clear_clean_terminal()
         self.log_clean("=== INICIANDO SIMULAÇÃO DE LIMPEZA (NENHUM ARQUIVO SERÁ APAGADO) ===", "warning")
         self.log_clean(f"Diretório alvo: {target}\n", "normal")
+        self.clean_is_running = True
+        self._set_global_status("Executando simulação de limpeza...")
 
         # Inicia simulação em background thread para evitar lags na UI
         threading.Thread(target=self._clean_worker, args=(target, True), daemon=True).start()
 
     def run_clean_real(self):
+        if getattr(self, "clean_is_running", False):
+            return
         target = self.var_clean_dir.get().strip()
         if not target or not os.path.exists(target):
             messagebox.showerror("Erro", "Diretório selecionado inválido ou inexistente.", parent=self)
@@ -2671,9 +3035,11 @@ class App(tk.Tk):
         if not confirm:
             return
 
-        self.clean_terminal.delete("1.0", tk.END)
+        self._clear_clean_terminal()
         self.log_clean("=== EXECUTANDO LIMPEZA EM DISCO (EXCLUSÃO DEFINITIVA) ===", "red")
         self.log_clean(f"Diretório alvo: {target}\n", "normal")
+        self.clean_is_running = True
+        self._set_global_status("Executando limpeza em disco...")
 
         threading.Thread(target=self._clean_worker, args=(target, False), daemon=True).start()
 
@@ -2681,59 +3047,62 @@ class App(tk.Tk):
         junks = ["thumbs.db", ".ds_store", "desktop.ini", "*.tmp"]
         deleted_files_count = 0
         deleted_dirs_count = 0
-
-        # 1. Limpeza de arquivos inúteis/temp
-        if self.var_clean_temp_files.get():
-            self.log_queue.put(("Buscando arquivos lixo...", "normal"))
-            for root, dirs, files in os.walk(target):
-                for file in files:
-                    file_lower = file.lower()
-                    match_junk = False
-                    for j in junks:
-                        if j.startswith("*."):
-                            ext = j.replace("*", "")
-                            if file_lower.endswith(ext):
+        try:
+            # 1. Limpeza de arquivos inúteis/temp
+            if self.var_clean_temp_files.get():
+                self.log_queue.put(("Buscando arquivos lixo...", "normal", "cleaner"))
+                for root, dirs, files in os.walk(target):
+                    for file in files:
+                        file_lower = file.lower()
+                        match_junk = False
+                        for j in junks:
+                            if j.startswith("*."):
+                                ext = j.replace("*", "")
+                                if file_lower.endswith(ext):
+                                    match_junk = True
+                            elif file_lower == j:
                                 match_junk = True
-                        elif file_lower == j:
-                            match_junk = True
-                    
-                    if match_junk:
-                        full_filepath = os.path.join(root, file)
+                        
+                        if match_junk:
+                            full_filepath = os.path.join(root, file)
+                            if dry_run:
+                                self.log_queue.put((f"[SIMULAÇÃO] Remover arquivo: {full_filepath}", "warning", "cleaner"))
+                            else:
+                                try:
+                                    os.remove(to_long_path(full_filepath))
+                                    self.log_queue.put((f"[APAGADO] Arquivo lixo: {full_filepath}", "red", "cleaner"))
+                                except Exception as e:
+                                    self.log_queue.put((f"[ERRO] Falha ao deletar arquivo {file}: {str(e)}", "red", "cleaner"))
+                            deleted_files_count += 1
+
+            # 2. Limpeza de Pastas Vazias (de baixo para cima na árvore - bottom-up)
+            if self.var_clean_empty_dirs.get():
+                self.log_queue.put(("Analisando diretórios vazios...", "normal", "cleaner"))
+                for root, dirs, files in os.walk(target, topdown=False):
+                    # Se não contiver arquivos nem subpastas
+                    if not os.listdir(to_long_path(root)):
+                        if root == target:
+                            continue
                         if dry_run:
-                            self.log_queue.put((f"[SIMULAÇÃO] Remover arquivo: {full_filepath}", "warning"))
+                            self.log_queue.put((f"[SIMULAÇÃO] Remover pasta vazia: {root}", "warning", "cleaner"))
                         else:
                             try:
-                                os.remove(to_long_path(full_filepath))
-                                self.log_queue.put((f"[APAGADO] Arquivo lixo: {full_filepath}", "red"))
+                                os.rmdir(to_long_path(root))
+                                self.log_queue.put((f"[APAGADO] Pasta vazia: {root}", "red", "cleaner"))
                             except Exception as e:
-                                self.log_queue.put((f"[ERRO] Falha ao deletar arquivo {file}: {str(e)}", "red"))
-                        deleted_files_count += 1
+                                self.log_queue.put((f"[ERRO] Falha ao deletar pasta {root}: {str(e)}", "red", "cleaner"))
+                        deleted_dirs_count += 1
 
-        # 2. Limpeza de Pastas Vazias (de baixo para cima na árvore - bottom-up)
-        if self.var_clean_empty_dirs.get():
-            self.log_queue.put(("Analisando diretórios vazios...", "normal"))
-            for root, dirs, files in os.walk(target, topdown=False):
-                # Se não contiver arquivos nem subpastas
-                if not os.listdir(to_long_path(root)):
-                    if root == target:
-                        continue
-                    if dry_run:
-                        self.log_queue.put((f"[SIMULAÇÃO] Remover pasta vazia: {root}", "warning"))
-                    else:
-                        try:
-                            os.rmdir(to_long_path(root))
-                            self.log_queue.put((f"[APAGADO] Pasta vazia: {root}", "red"))
-                        except Exception as e:
-                            self.log_queue.put((f"[ERRO] Falha ao deletar pasta {root}: {str(e)}", "red"))
-                    deleted_dirs_count += 1
-
-        # Resumo final
-        self.log_queue.put(("\n=============================================", "normal"))
-        if dry_run:
-            self.log_queue.put((f"Simulação concluída com sucesso.\nPastas vazias identificadas: {deleted_dirs_count}\nArquivos inúteis identificados: {deleted_files_count}", "green"))
-        else:
-            self.log_queue.put((f"Limpeza de disco executada.\nPastas vazias removidas: {deleted_dirs_count}\nArquivos inúteis removidos: {deleted_files_count}", "green"))
-        self.log_queue.put(("=============================================", "normal"))
+            # Resumo final
+            self.log_queue.put(("\n=============================================", "normal", "cleaner"))
+            if dry_run:
+                self.log_queue.put((f"Simulação concluída com sucesso.\nPastas vazias identificadas: {deleted_dirs_count}\nArquivos inúteis identificados: {deleted_files_count}", "green", "cleaner"))
+            else:
+                self.log_queue.put((f"Limpeza de disco executada.\nPastas vazias removidas: {deleted_dirs_count}\nArquivos inúteis removidos: {deleted_files_count}", "green", "cleaner"))
+            self.log_queue.put(("=============================================", "normal", "cleaner"))
+        finally:
+            self.clean_is_running = False
+            self.after(0, lambda: self._set_global_status("Pronto · Antigravity Graphite"))
 
 
     # =========================================================================
@@ -2744,11 +3113,35 @@ class App(tk.Tk):
         self.paned_backup = tk.PanedWindow(self.tab_backup, orient=tk.HORIZONTAL, bg=COLOR_BORDER, bd=0, sashwidth=6, sashrelief="flat", showhandle=True, handlesize=8, handlepad=8)
         self.paned_backup.pack(fill=tk.BOTH, expand=True)
 
-        left_panel = ScrollablePanel(self.paned_backup, bg=COLOR_BG_DARK, width=380)
+        left_container = tk.Frame(self.paned_backup, bg=COLOR_BG_DARK, width=380)
+        left_panel = ScrollablePanel(left_container, bg=COLOR_BG_DARK, width=380)
         right_panel = ttk.LabelFrame(self.paned_backup, text=" Status do Backup Incremental ")
-        
-        self.paned_backup.add(left_panel, minsize=350)
+
+        self.paned_backup.add(left_container, minsize=350)
         self.paned_backup.add(right_panel, minsize=400)
+
+        # Rodapé fixo de ações (Tab 3)
+        f_actions_sep = tk.Frame(left_container, bg=COLOR_BORDER, height=1)
+        f_actions_sep.pack(side=tk.BOTTOM, fill=tk.X)
+        f_actions = tk.Frame(left_container, bg=COLOR_BG_DARK)
+        f_actions.pack(side=tk.BOTTOM, fill=tk.X, padx=15, pady=(8, 12))
+
+        self.btn_run_backup = RoundedButton(
+            f_actions, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text="Executar Backup Incremental", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT,
+            font=("Segoe UI", 10, "bold"), height=40, command=self.start_backup
+        )
+        self.btn_run_backup.pack(fill=tk.X, pady=(0, 6))
+
+        self.btn_cancel_backup = RoundedButton(
+            f_actions, hover_bg=COLOR_DANGER_HOVER, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Cancelar Backup", bg=COLOR_DANGER_BG, fg=COLOR_TEXT_PRIMARY,
+            font=("Segoe UI", 9, "bold"), height=34, command=self.cancel_backup
+        )
+        self.btn_cancel_backup.pack(fill=tk.X)
+        self.btn_cancel_backup.pack_forget()
+
+        left_panel.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         # --- Painel de Configurações ---
         lf_paths = ttk.LabelFrame(left_panel.content, text=" Seleção de Mídias ")
@@ -2761,8 +3154,8 @@ class App(tk.Tk):
         entry_src.pack(fill=tk.X, padx=8, pady=2)
         
         btn_browse_src = HoverButton(
-            lf_paths, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Procurar Origem", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            lf_paths, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Procurar Origem", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=self.browse_bkp_src
         )
         btn_browse_src.pack(anchor="e", padx=8, pady=4)
@@ -2774,13 +3167,13 @@ class App(tk.Tk):
         entry_dst.pack(fill=tk.X, padx=8, pady=2)
         
         btn_browse_dst = HoverButton(
-            lf_paths, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Procurar Destino", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            lf_paths, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Procurar Destino", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=self.browse_bkp_dst
         )
         btn_browse_dst.pack(anchor="e", padx=8, pady=4)
 
-        # Parâmetros Avançados de Robocopy
+        # Parâmetros Avançados de Robocopy / Rsync
         lf_advanced = ttk.LabelFrame(left_panel.content, text=" Modos de Cópia Incremental ")
         lf_advanced.pack(side=tk.TOP, fill=tk.X, padx=15, pady=8)
 
@@ -2789,45 +3182,38 @@ class App(tk.Tk):
         self.var_bkp_mirror = tk.BooleanVar(value=False)
 
         cb_xo = tk.Checkbutton(lf_advanced, text="Copiar somente arquivos mais recentes", variable=self.var_bkp_xo,
-                               bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
+                               bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
         cb_xo.pack(anchor="w", padx=8, pady=4)
 
         cb_fat = tk.Checkbutton(lf_advanced, text="Compatibilidade com FAT/PenDrives", variable=self.var_bkp_fat,
-                                bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
+                                bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
         cb_fat.pack(anchor="w", padx=8, pady=4)
 
         cb_mir = tk.Checkbutton(lf_advanced, text="Espelhar diretório total (Remove itens no Destino)", variable=self.var_bkp_mirror,
-                                bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD, command=self.warn_mirror_mode)
+                                bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD, command=self.warn_mirror_mode)
         cb_mir.pack(anchor="w", padx=8, pady=4)
 
         # Validador de Espaço em Disco
         self.lf_disk_status = ttk.LabelFrame(left_panel.content, text=" Monitoramento de Espaço ")
-        self.lf_disk_status.pack(side=tk.TOP, fill=tk.X, padx=15, pady=8)
+        self.lf_disk_status.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(8, 15))
         
         self.lbl_space_status = ttk.Label(self.lf_disk_status, text="Aguardando seleção de origem e destino...", wraplength=340, justify="left")
         self.lbl_space_status.pack(padx=8, pady=8, fill=tk.X)
 
-        # Botão de Ação
-        self.btn_run_backup = RoundedButton(
-            left_panel.content, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text="Executar Backup Incremental", bg=COLOR_ACCENT, fg="#ffffff",
-            font=("Segoe UI", 10, "bold"), height=42, command=self.start_backup
-        )
-        self.btn_run_backup.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(8, 15))
-
-        # Triggers de cálculo de espaço
+        # Triggers de cálculo de espaço com debounce
         self.var_bkp_src.trace_add("write", lambda *args: self.calculate_disk_sizes())
         self.var_bkp_dst.trace_add("write", lambda *args: self.calculate_disk_sizes())
 
         # --- Console de Progresso ---
-        self.bkp_terminal = tk.Text(right_panel, bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY, insertbackground=COLOR_TEXT_PRIMARY, font=("Consolas", 9))
+        self.bkp_terminal = tk.Text(right_panel, bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY, insertbackground=COLOR_TEXT_PRIMARY, font=("Consolas", 9), bd=0)
         self.bkp_terminal.pack(fill=tk.BOTH, expand=True, padx=15, pady=15)
         
-        # Tags de log do Robocopy
-        self.bkp_terminal.tag_config("green", foreground=COLOR_ACCENT)
+        # Tags de log do Robocopy / Rsync
+        self.bkp_terminal.tag_config("green", foreground=COLOR_SUCCESS)
         self.bkp_terminal.tag_config("red", foreground=COLOR_DANGER)
         self.bkp_terminal.tag_config("warning", foreground=COLOR_WARNING)
-        self.bkp_terminal.tag_config("cyan", foreground="#00e1ff")
+        self.bkp_terminal.tag_config("cyan", foreground=COLOR_INFO)
+        self.bkp_terminal.config(state=tk.DISABLED)
         
         self.log_bkp("Engine de backup pronta.\nConfigure as pastas de Origem e Destino para começar o processo incremental seguro.")
 
@@ -2842,9 +3228,16 @@ class App(tk.Tk):
             self.var_bkp_dst.set(os.path.normpath(dir_selected))
 
     def log_bkp(self, msg, tag="normal", scroll=True):
+        self.bkp_terminal.config(state=tk.NORMAL)
         self.bkp_terminal.insert(tk.END, msg + "\n", tag)
         if scroll:
             self.bkp_terminal.see(tk.END)
+        self.bkp_terminal.config(state=tk.DISABLED)
+
+    def _clear_bkp_terminal(self):
+        self.bkp_terminal.config(state=tk.NORMAL)
+        self.bkp_terminal.delete("1.0", tk.END)
+        self.bkp_terminal.config(state=tk.DISABLED)
 
     def warn_mirror_mode(self):
         if self.var_bkp_mirror.get():
@@ -2862,33 +3255,59 @@ class App(tk.Tk):
                 self.var_bkp_mirror.set(False)
 
     def calculate_disk_sizes(self):
+        if getattr(self, "_disk_calc_after_id", None) is not None:
+            try:
+                self.after_cancel(self._disk_calc_after_id)
+            except Exception:
+                pass
+            self._disk_calc_after_id = None
+        self._disk_calc_after_id = self.after(350, self._start_disk_size_calc)
+
+    def _start_disk_size_calc(self):
+        self._disk_calc_after_id = None
         src = self.var_bkp_src.get().strip()
         dst = self.var_bkp_dst.get().strip()
-        
+
         if not src or not dst or not os.path.exists(src) or not os.path.exists(dst):
-            self.lbl_space_status.config(text="Aguardando seleção de diretórios válidos para calcular tamanhos...")
+            self.lbl_space_status.config(
+                text="Aguardando seleção de diretórios válidos para calcular tamanhos...",
+                foreground=COLOR_TEXT_SECONDARY
+            )
             return
 
-        # Executa em uma thread rápida para não dar micro-travamento na interface
-        threading.Thread(target=self._disk_size_calc_worker, args=(src, dst), daemon=True).start()
+        self._disk_calc_token = getattr(self, "_disk_calc_token", 0) + 1
+        token = self._disk_calc_token
+        self.lbl_space_status.config(text="Calculando tamanho dos diretórios...", foreground=COLOR_TEXT_SECONDARY)
+        threading.Thread(target=self._disk_size_calc_worker, args=(src, dst, token), daemon=True).start()
 
-    def _disk_size_calc_worker(self, src, dst):
+    def _disk_size_calc_worker(self, src, dst, token):
         try:
-            # Espaço livre no destino
             total_dst, used_dst, free_dst = shutil.disk_usage(dst)
             free_dst_gb = free_dst / (1024**3)
 
-            # Tamanho da origem (pode demorar alguns segundos)
             total_size = 0
-            for dirpath, dirnames, filenames in os.walk(src):
-                for f in filenames:
-                    fp = os.path.join(dirpath, f)
-                    if os.path.exists(fp):
-                        total_size += os.path.getsize(fp)
-            
-            src_size_gb = total_size / (1024**3)
+            stack = [from_long_path(src)]
+            while stack:
+                if token != getattr(self, "_disk_calc_token", 0):
+                    return
+                cur = stack.pop()
+                try:
+                    with os.scandir(to_long_path(cur)) as it:
+                        for entry in it:
+                            try:
+                                if entry.is_dir(follow_symlinks=False):
+                                    stack.append(from_long_path(entry.path))
+                                elif entry.is_file(follow_symlinks=False):
+                                    total_size += entry.stat(follow_symlinks=False).st_size
+                            except OSError:
+                                pass
+                except OSError:
+                    pass
 
-            # Substituído os emojis de disco e barra
+            if token != getattr(self, "_disk_calc_token", 0):
+                return
+
+            src_size_gb = total_size / (1024**3)
             msg = (
                 f" Tamanho Total da Origem: {src_size_gb:.2f} GB\n"
                 f" Espaço Livre no Destino: {free_dst_gb:.2f} GB\n\n"
@@ -2899,13 +3318,21 @@ class App(tk.Tk):
                 color = COLOR_WARNING
             else:
                 msg += "Espaço em disco suficiente para uma transferência limpa completa."
-                color = COLOR_ACCENT
+                color = COLOR_SUCCESS
 
-            self.after(0, lambda: self.lbl_space_status.config(text=msg))
+            self.after(0, lambda m=msg, c=color, tk_id=token: (
+                self.lbl_space_status.config(text=m, foreground=c)
+                if tk_id == getattr(self, "_disk_calc_token", 0) else None
+            ))
         except Exception as e:
-            self.after(0, lambda: self.lbl_space_status.config(text=f"Erro ao calcular espaço em disco: {str(e)}"))
+            self.after(0, lambda err=str(e), tk_id=token: (
+                self.lbl_space_status.config(text=f"Erro ao calcular espaço em disco: {err}", foreground=COLOR_DANGER)
+                if tk_id == getattr(self, "_disk_calc_token", 0) else None
+            ))
 
     def start_backup(self):
+        if getattr(self, "backup_is_running", False):
+            return
         src = self.var_bkp_src.get().strip()
         dst = self.var_bkp_dst.get().strip()
 
@@ -2936,78 +3363,174 @@ class App(tk.Tk):
         if not confirm:
             return
 
-        self.bkp_terminal.delete("1.0", tk.END)
+        self._clear_bkp_terminal()
         self.log_bkp("Inicializando rotina do backup incremental...", "warning")
+        self.backup_is_running = True
+        self.backup_stop_event.clear()
         self.btn_run_backup.config(state=tk.DISABLED)
+        self.btn_cancel_backup.pack(fill=tk.X)
+        self._set_global_status("Executando Backup Incremental...")
 
         # Dispara thread do backup
         threading.Thread(target=self._backup_worker, args=(src, dst), daemon=True).start()
 
+    def cancel_backup(self):
+        if getattr(self, "backup_is_running", False):
+            self.backup_stop_event.set()
+            self.log_queue.put(("[AVISO] Solicitando interrupção do backup...", "warning", "backup"))
+            proc = getattr(self, "backup_process", None)
+            if proc and proc.poll() is None:
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
+
+    @staticmethod
+    def _norm_robocopy_path(p):
+        norm = os.path.normpath(p)
+        if len(norm) == 3 and norm[1:] == ":\\":
+            return norm + "."
+        return norm.rstrip("\\")
+
     def _backup_worker(self, src, dst):
-        # Monta um arquivo de log com timestamp no destino
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
         log_name = f"backup_{timestamp}_full.log"
         log_filepath = os.path.join(dst, log_name)
 
-        # Monta argumentos para o ROBOCOPY (padrão robusto do Windows)
-        args = ["robocopy", src, dst]
-        
-        if self.var_bkp_mirror.get():
-            args.append("/MIR")
-        else:
-            args.append("/E")
-
-        if self.var_bkp_xo.get():
-            args.append("/XO")
-
-        if self.var_bkp_fat.get():
-            args.append("/FFT") # Assume precisão FAT de tempo
-
-        args.extend(["/R:3", "/W:5", "/NP", "/V", f"/LOG:{log_filepath}"])
-
-        self.log_queue.put((f"Executando Robocopy no Windows...", "normal"))
-        self.log_queue.put((f"Comando compilado: {' '.join(args)}\n", "cyan"))
-
-        # Executa processo em background lendo saídas
         try:
-            startupinfo = None
-            if os.name == 'nt':
-                startupinfo = subprocess.STARTUPINFO()
-                startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-                startupinfo.wShowWindow = subprocess.SW_HIDE
+            if sys.platform == "win32":
+                rc_src = self._norm_robocopy_path(src)
+                rc_dst = self._norm_robocopy_path(dst)
+                args = ["robocopy", rc_src, rc_dst]
+                if self.var_bkp_mirror.get():
+                    args.append("/MIR")
+                else:
+                    args.append("/E")
+                if self.var_bkp_xo.get():
+                    args.append("/XO")
+                if self.var_bkp_fat.get():
+                    args.append("/FFT")
+                args.extend(["/R:3", "/W:5", "/NP", "/V", "/TEE", f"/LOG:{log_filepath}"])
 
-            process = subprocess.Popen(
-                args, 
-                stdout=subprocess.PIPE, 
-                stderr=subprocess.PIPE, 
-                shell=True,
-                startupinfo=startupinfo
-            )
-            
-            stdout, stderr = process.communicate()
-            exit_code = process.returncode
+                self.log_queue.put(("Executando Robocopy no Windows (streaming em tempo real)...", "normal", "backup"))
+                self.log_queue.put((f"Comando compilado: {' '.join(args)}\n", "cyan", "backup"))
 
-            if exit_code < 8:
-                self.log_queue.put((f"\n[OK] Backup incremental finalizado com sucesso! (Código de saída Robocopy: {exit_code})", "green"))
+                creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                process = subprocess.Popen(
+                    args,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    shell=False,
+                    text=True,
+                    encoding="cp850",
+                    errors="replace",
+                    creationflags=creation_flags
+                )
+                self.backup_process = process
+
+                if process.stdout:
+                    for raw_line in iter(process.stdout.readline, ""):
+                        if self.backup_stop_event.is_set():
+                            try:
+                                process.terminate()
+                            except Exception:
+                                pass
+                            break
+                        line = raw_line.rstrip("\r\n")
+                        if line.strip():
+                            tag = "green" if any(t in line for t in ("New File", "Newer", "*EXTRA File", "100%")) else ("red" if "ERROR" in line.upper() else "normal")
+                            self.log_queue.put((line, tag, "backup"))
+
+                exit_code = process.wait()
+                self.backup_process = None
+
+                if self.backup_stop_event.is_set():
+                    self.log_queue.put(("\n[INTERROMPIDO] Backup cancelado pelo usuário.", "warning", "backup"))
+                elif exit_code < 8:
+                    self.log_queue.put((f"\n[OK] Backup incremental finalizado com sucesso! (Código de saída Robocopy: {exit_code})", "green", "backup"))
+                else:
+                    self.log_queue.put((f"\n[FALHA] Robocopy reportou falhas graves. Verifique as permissões! (Código: {exit_code})", "red", "backup"))
+
+                self.log_queue.put((f"Salvando relatório físico em: {log_name}", "cyan", "backup"))
+                self.parse_and_display_log(log_filepath)
             else:
-                self.log_queue.put((f"\n[FALHA] Robocopy reportou falhas graves. Verifique as permissões! (Código: {exit_code})", "red"))
+                rsync_bin = shutil.which("rsync")
+                if not rsync_bin:
+                    self.log_queue.put(("[ERRO] Comando 'rsync' não encontrado no sistema para backup incremental.", "red", "backup"))
+                    return
+                src_rs = src.rstrip("/") + "/"
+                dst_rs = dst.rstrip("/") + "/"
+                args = [rsync_bin, "-av"]
+                if self.var_bkp_xo.get():
+                    args.append("--update")
+                if self.var_bkp_mirror.get():
+                    args.append("--delete")
+                args.extend([src_rs, dst_rs])
 
-            self.log_queue.put((f"Salvando relatório físico em: {log_name}", "cyan"))
-            self.parse_and_display_log(log_filepath)
+                self.log_queue.put(("Executando rsync incremental (macOS/Unix)...", "normal", "backup"))
+                self.log_queue.put((f"Comando: {' '.join(args)}\n", "cyan", "backup"))
+
+                process = subprocess.Popen(
+                    args,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    errors="replace"
+                )
+                self.backup_process = process
+                captured = []
+                if process.stdout:
+                    for raw_line in iter(process.stdout.readline, ""):
+                        if self.backup_stop_event.is_set():
+                            try:
+                                process.terminate()
+                            except Exception:
+                                pass
+                            break
+                        line = raw_line.rstrip("\r\n")
+                        captured.append(line)
+                        if line.strip():
+                            self.log_queue.put((line, "normal", "backup"))
+
+                exit_code = process.wait()
+                self.backup_process = None
+                try:
+                    with open(log_filepath, "w", encoding="utf-8") as lf:
+                        lf.write("\n".join(captured))
+                except Exception:
+                    pass
+
+                if self.backup_stop_event.is_set():
+                    self.log_queue.put(("\n[INTERROMPIDO] Backup cancelado pelo usuário.", "warning", "backup"))
+                elif exit_code == 0:
+                    self.log_queue.put(("\n[OK] Backup incremental (rsync) finalizado com sucesso!", "green", "backup"))
+                else:
+                    self.log_queue.put((f"\n[FALHA] rsync retornou código {exit_code}.", "red", "backup"))
+                self.log_queue.put((f"Log salvo em: {log_name}", "cyan", "backup"))
 
         except Exception as e:
-            self.log_queue.put((f"[ERRO CRÍTICO] Falha ao disparar motor de cópias: {str(e)}", "red"))
-        
-        self.after(0, lambda: self.btn_run_backup.config(state=tk.NORMAL))
+            self.log_queue.put((f"[ERRO CRÍTICO] Falha ao disparar motor de cópias: {str(e)}", "red", "backup"))
+        finally:
+            self.backup_process = None
+            self.backup_is_running = False
+            self.after(0, self._reset_backup_ui)
+
+    def _reset_backup_ui(self):
+        try:
+            self.btn_run_backup.config(state=tk.NORMAL)
+            self.btn_cancel_backup.pack_forget()
+            self._set_global_status("Pronto · Antigravity Graphite")
+        except Exception:
+            pass
 
     def parse_and_display_log(self, log_path):
         if not os.path.exists(log_path):
-            self.log_queue.put(("Aviso: Arquivo de log não pôde ser lido para sumário gráfico.", "warning"))
+            self.log_queue.put(("Aviso: Arquivo de log não pôde ser lido para sumário gráfico.", "warning", "backup"))
             return
 
-        self.log_queue.put(("\n" + "="*45, "normal"))
-        self.log_queue.put(("  RELATÓRIO RESUMIDO DE ARQUIVOS COPIADOS:", "cyan"))
-        self.log_queue.put(("="*45 + "\n", "normal"))
+        self.log_queue.put(("\n" + "="*45, "normal", "backup"))
+        self.log_queue.put(("  RELATÓRIO RESUMIDO DE ARQUIVOS COPIADOS:", "cyan", "backup"))
+        self.log_queue.put(("="*45 + "\n", "normal", "backup"))
 
         # Tenta ler com múltiplos decoders
         decodings = ["utf-8", "cp850", "cp1252", "latin-1"]
@@ -3021,40 +3544,32 @@ class App(tk.Tk):
                 continue
 
         copied_count = 0
-        in_file_list = False
         summary_section = []
 
         for line in content_lines:
             line_str = line.strip()
-            if "Total" in line and "Copied" in line:
-                in_file_list = False
-            
-            if "Started :" in line:
-                in_file_list = True
-                continue
-
-            if "\t" in line and not line_str.startswith("-") and not "Header" in line:
+            if "\t" in line and not line_str.startswith("-") and "Header" not in line:
                 if any(tag in line for tag in ["*EXTRA File", "New File", "Newer", "Older", "Replace"]):
                     parts = line.split("\t")
                     if len(parts) >= 2:
                         filename = parts[-1].strip()
-                        self.log_queue.put((f"  [+] Copiado/Modificado: {filename}", "green"))
+                        self.log_queue.put((f"  [+] Copiado/Modificado: {filename}", "green", "backup"))
                         copied_count += 1
 
             if "Files :" in line or "Dirs :" in line or "Bytes :" in line or "Times :" in line:
                 summary_section.append(line.replace("\t", "   "))
 
         if copied_count == 0:
-            self.log_queue.put(("  (Nenhum arquivo novo ou modificado foi detectado - Estrutura de destino já está idêntica).", "warning"))
+            self.log_queue.put(("  (Nenhum arquivo novo ou modificado foi detectado - Estrutura de destino já está idêntica).", "warning", "backup"))
         else:
-            self.log_queue.put((f"\n  Total de arquivos atualizados nesta rodada: {copied_count}", "green"))
+            self.log_queue.put((f"\n  Total de arquivos atualizados nesta rodada: {copied_count}", "green", "backup"))
 
         if summary_section:
-            self.log_queue.put(("\n" + "="*45, "normal"))
-            self.log_queue.put(("  ESTATÍSTICAS DA OPERAÇÃO:", "cyan"))
-            self.log_queue.put(("="*45, "normal"))
+            self.log_queue.put(("\n" + "="*45, "normal", "backup"))
+            self.log_queue.put(("  ESTATÍSTICAS DA OPERAÇÃO:", "cyan", "backup"))
+            self.log_queue.put(("="*45, "normal", "backup"))
             for summary_line in summary_section:
-                self.log_queue.put((summary_line.strip(), "normal"))
+                self.log_queue.put((summary_line.strip(), "normal", "backup"))
 
     # =========================================================================
     # TAB 4: RENOMEADOR INCREMENTAL DE ARQUIVOS
@@ -3064,11 +3579,35 @@ class App(tk.Tk):
         self.paned_renamer = tk.PanedWindow(self.tab_renamer, orient=tk.HORIZONTAL, bg=COLOR_BORDER, bd=0, sashwidth=6, sashrelief="flat", showhandle=True, handlesize=8, handlepad=8)
         self.paned_renamer.pack(fill=tk.BOTH, expand=True)
 
-        left_panel = ScrollablePanel(self.paned_renamer, bg=COLOR_BG_DARK, width=390)
+        left_container = tk.Frame(self.paned_renamer, bg=COLOR_BG_DARK, width=390)
+        left_panel = ScrollablePanel(left_container, bg=COLOR_BG_DARK, width=390)
         right_panel = ttk.LabelFrame(self.paned_renamer, text=" Terminal / Preview de Renomeação ")
 
-        self.paned_renamer.add(left_panel, minsize=370)
+        self.paned_renamer.add(left_container, minsize=370)
         self.paned_renamer.add(right_panel, minsize=400)
+
+        # Rodapé fixo de ações (Tab 4)
+        f_actions_sep = tk.Frame(left_container, bg=COLOR_BORDER, height=1)
+        f_actions_sep.pack(side=tk.BOTTOM, fill=tk.X)
+        f_actions = tk.Frame(left_container, bg=COLOR_BG_DARK)
+        f_actions.pack(side=tk.BOTTOM, fill=tk.X, padx=15, pady=(8, 12))
+
+        btn_sim_renamer = RoundedButton(
+            f_actions, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Simular Renomeação (Seguro)", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY,
+            border_color=COLOR_BORDER_STRONG, font=("Segoe UI", 9, "bold"), height=36,
+            command=self.run_renamer_simulation
+        )
+        btn_sim_renamer.pack(fill=tk.X, pady=(0, 6))
+
+        btn_run_renamer = RoundedButton(
+            f_actions, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text="EXECUTAR RENOMEAÇÃO AGORA", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT,
+            font=("Segoe UI", 9, "bold"), height=38, command=self.run_renamer_real
+        )
+        btn_run_renamer.pack(fill=tk.X)
+
+        left_panel.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         # --- SELEÇÃO DE DIRETÓRIO ---
         lf_dir = ttk.LabelFrame(left_panel.content, text=" Pasta de Trabalho ")
@@ -3080,8 +3619,8 @@ class App(tk.Tk):
         entry_dir.pack(fill=tk.X, padx=8, pady=2)
 
         btn_browse_dir = HoverButton(
-            lf_dir, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Procurar Pasta", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            lf_dir, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Procurar Pasta", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=self.browse_renamer_dir
         )
         btn_browse_dir.pack(anchor="e", padx=8, pady=(2, 6))
@@ -3095,16 +3634,16 @@ class App(tk.Tk):
         self.var_ext_aud = tk.BooleanVar(value=False)
         self.var_ext_doc = tk.BooleanVar(value=False)
 
-        cb_img = tk.Checkbutton(lf_exts, text="Imagens (.jpg, .jpeg, .png, .webp...)", variable=self.var_ext_img, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
+        cb_img = tk.Checkbutton(lf_exts, text="Imagens (.jpg, .jpeg, .png, .webp...)", variable=self.var_ext_img, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
         cb_img.pack(anchor="w", padx=8, pady=2)
 
-        cb_vid = tk.Checkbutton(lf_exts, text="Vídeos (.mp4, .mov, .mkv, .avi...)", variable=self.var_ext_vid, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
+        cb_vid = tk.Checkbutton(lf_exts, text="Vídeos (.mp4, .mov, .mkv, .avi...)", variable=self.var_ext_vid, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
         cb_vid.pack(anchor="w", padx=8, pady=2)
 
-        cb_aud = tk.Checkbutton(lf_exts, text="Áudios (.mp3, .wav, .aac, .m4a...)", variable=self.var_ext_aud, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
+        cb_aud = tk.Checkbutton(lf_exts, text="Áudios (.mp3, .wav, .aac, .m4a...)", variable=self.var_ext_aud, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
         cb_aud.pack(anchor="w", padx=8, pady=2)
 
-        cb_doc = tk.Checkbutton(lf_exts, text="Documentos (.pdf, .docx, .txt...)", variable=self.var_ext_doc, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
+        cb_doc = tk.Checkbutton(lf_exts, text="Documentos (.pdf, .docx, .txt...)", variable=self.var_ext_doc, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
         cb_doc.pack(anchor="w", padx=8, pady=2)
 
         ttk.Label(lf_exts, text="Outras Extensões (ex: .raw, .heic ou * para todos):").pack(anchor="w", padx=8, pady=(4, 2))
@@ -3114,7 +3653,7 @@ class App(tk.Tk):
 
         # --- REGRAS DE NOMENCLATURA E INCREMENTO ---
         lf_rules = ttk.LabelFrame(left_panel.content, text=" Regras de Nomenclatura e Incremento ")
-        lf_rules.pack(side=tk.TOP, fill=tk.X, padx=15, pady=5)
+        lf_rules.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(5, 15))
 
         ttk.Label(lf_rules, text="Nomenclatura Base (Prefixo):").grid(row=0, column=0, sticky="w", padx=8, pady=(4, 2))
         self.var_renamer_prefix = tk.StringVar(value="Foto_")
@@ -3147,30 +3686,16 @@ class App(tk.Tk):
         )
         cb_auto_cont.grid(row=4, column=0, columnspan=2, sticky="w", padx=8, pady=(4, 6))
 
-        # --- BOTÕES DE AÇÃO ---
-        btn_sim_renamer = RoundedButton(
-            left_panel.content, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Simular Renomeação (Seguro)", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY,
-            font=("Segoe UI", 9, "bold"), height=40, command=self.run_renamer_simulation
-        )
-        btn_sim_renamer.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(10, 4))
-
-        btn_run_renamer = RoundedButton(
-            left_panel.content, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text="EXECUTAR RENOMEAÇÃO AGORA", bg=COLOR_ACCENT, fg="#ffffff",
-            font=("Segoe UI", 9, "bold"), height=40, command=self.run_renamer_real
-        )
-        btn_run_renamer.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(4, 15))
-
         # --- TERMINAL DE SAÍDA ---
-        self.renamer_terminal = tk.Text(right_panel, bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY, insertbackground=COLOR_TEXT_PRIMARY, font=("Consolas", 9))
+        self.renamer_terminal = tk.Text(right_panel, bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY, insertbackground=COLOR_TEXT_PRIMARY, font=("Consolas", 9), bd=0)
         self.renamer_terminal.pack(fill=tk.BOTH, expand=True, padx=15, pady=15)
 
-        self.renamer_terminal.tag_config("green", foreground=COLOR_ACCENT)
+        self.renamer_terminal.tag_config("green", foreground=COLOR_SUCCESS)
         self.renamer_terminal.tag_config("red", foreground=COLOR_DANGER)
         self.renamer_terminal.tag_config("warning", foreground=COLOR_WARNING)
-        self.renamer_terminal.tag_config("cyan", foreground="#00e1ff")
+        self.renamer_terminal.tag_config("cyan", foreground=COLOR_INFO)
         self.renamer_terminal.tag_config("normal", foreground=COLOR_TEXT_PRIMARY)
+        self.renamer_terminal.config(state=tk.DISABLED)
 
         self.log_renamer("Sistema de renomeação incremental pronto.\nSelecione o diretório, os tipos de arquivo e configure a nomenclatura base.")
 
@@ -3180,9 +3705,16 @@ class App(tk.Tk):
             self.var_renamer_dir.set(os.path.normpath(dir_selected))
 
     def log_renamer(self, msg, tag="normal", scroll=True):
+        self.renamer_terminal.config(state=tk.NORMAL)
         self.renamer_terminal.insert(tk.END, msg + "\n", tag)
         if scroll:
             self.renamer_terminal.see(tk.END)
+        self.renamer_terminal.config(state=tk.DISABLED)
+
+    def _clear_renamer_terminal(self):
+        self.renamer_terminal.config(state=tk.NORMAL)
+        self.renamer_terminal.delete("1.0", tk.END)
+        self.renamer_terminal.config(state=tk.DISABLED)
 
     def validate_renamer_inputs(self):
         target = self.var_renamer_dir.get().strip()
@@ -3199,17 +3731,23 @@ class App(tk.Tk):
         return True
 
     def run_renamer_simulation(self):
+        if getattr(self, "renamer_is_running", False):
+            return
         if not self.validate_renamer_inputs():
             return
 
         target = self.var_renamer_dir.get().strip()
-        self.renamer_terminal.delete("1.0", tk.END)
+        self._clear_renamer_terminal()
         self.log_renamer("=== INICIANDO SIMULAÇÃO DE RENOMEAÇÃO (NENHUM ARQUIVO SERÁ ALTERADO) ===", "warning")
         self.log_renamer(f"Diretório alvo: {target}\n", "normal")
+        self.renamer_is_running = True
+        self._set_global_status("Executando simulação de renomeação...")
 
         threading.Thread(target=self._renamer_worker, args=(target, True), daemon=True).start()
 
     def run_renamer_real(self):
+        if getattr(self, "renamer_is_running", False):
+            return
         if not self.validate_renamer_inputs():
             return
 
@@ -3223,9 +3761,11 @@ class App(tk.Tk):
         if not confirm:
             return
 
-        self.renamer_terminal.delete("1.0", tk.END)
+        self._clear_renamer_terminal()
         self.log_renamer("=== EXECUTANDO RENOMEAÇÃO INCREMENTAL DE ARQUIVOS ===", "cyan")
         self.log_renamer(f"Diretório alvo: {target}\n", "normal")
+        self.renamer_is_running = True
+        self._set_global_status("Executando renomeação incremental...")
 
         threading.Thread(target=self._renamer_worker, args=(target, False), daemon=True).start()
 
@@ -3447,6 +3987,9 @@ class App(tk.Tk):
 
         except Exception as e:
             self.log_queue.put((f"[ERRO INESPERADO] {str(e)}", "red", "renamer"))
+        finally:
+            self.renamer_is_running = False
+            self.after(0, lambda: self._set_global_status("Pronto · Antigravity Graphite"))
 
     # =========================================================================
     # TAB 5: COPIA DO CARTÃO (INGEST E EXTRAÇÃO APLANADA DE SUBPASTAS)
@@ -3468,26 +4011,28 @@ class App(tk.Tk):
         self.card_copy_running = False
 
         # --- BOTÕES DE AÇÃO FIXADOS NA BASE DO PAINEL ESQUERDO (SEMPRE VISÍVEIS) ---
+        f_actions_sep = tk.Frame(left_container, bg=COLOR_BORDER, height=1)
+        f_actions_sep.pack(side=tk.BOTTOM, fill=tk.X)
         f_actions = tk.Frame(left_container, bg=COLOR_BG_DARK)
-        f_actions.pack(side=tk.BOTTOM, fill=tk.X, padx=15, pady=(6, 10))
+        f_actions.pack(side=tk.BOTTOM, fill=tk.X, padx=15, pady=(8, 12))
 
         self.btn_card_copy_run = RoundedButton(
-            f_actions, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text="Iniciar Cópia do Cartão", bg=COLOR_ACCENT, fg="#ffffff",
+            f_actions, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text="Iniciar Cópia do Cartão", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT,
             font=("Segoe UI", 10, "bold"), height=36, command=self.run_card_copy_real
         )
         self.btn_card_copy_run.pack(fill=tk.X, pady=(0, 4))
 
         self.btn_card_copy_sim = RoundedButton(
-            f_actions, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Simulação / Prévia da Cópia (Sem gravar)", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY,
-            font=("Segoe UI", 9, "bold"), height=32, command=self.run_card_copy_simulation
+            f_actions, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Simulação / Prévia da Cópia (Sem gravar)", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY,
+            border_color=COLOR_BORDER_STRONG, font=("Segoe UI", 9, "bold"), height=32, command=self.run_card_copy_simulation
         )
         self.btn_card_copy_sim.pack(fill=tk.X, pady=(0, 4))
 
         self.btn_card_copy_cancel = RoundedButton(
-            f_actions, hover_bg="#a83232", hover_fg="#ffffff",
-            text="Interromper Cópia", bg="#6e2222", fg="#ffffff",
+            f_actions, hover_bg=COLOR_DANGER_HOVER, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Interromper Cópia", bg=COLOR_DANGER_BG, fg=COLOR_TEXT_PRIMARY,
             font=("Segoe UI", 9, "bold"), height=30, command=self.cancel_card_copy
         )
         self.btn_card_copy_cancel.pack(fill=tk.X)
@@ -3523,12 +4068,13 @@ class App(tk.Tk):
         f_dst_btns = tk.Frame(lf_dst, bg=COLOR_BG_CARD)
         f_dst_btns.pack(fill=tk.X, padx=8, pady=(2, 5))
 
-        btn_use_proj = HoverButton(
-            f_dst_btns, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Usar Raiz de Projetos", bg=COLOR_BG_CARD, fg=COLOR_TEXT_MUTED, bd=1, relief="solid",
-            font=("Segoe UI", 8), command=self.use_project_dest_for_card
-        )
-        btn_use_proj.pack(side=tk.LEFT)
+        if not getattr(self, "portable_mode", False):
+            btn_use_proj = HoverButton(
+                f_dst_btns, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
+                text="Usar Raiz de Projetos", bg=COLOR_BG_CARD, fg=COLOR_TEXT_MUTED, bd=1, relief="solid",
+                font=("Segoe UI", 8), command=self.use_project_dest_for_card
+            )
+            btn_use_proj.pack(side=tk.LEFT)
 
         btn_browse_dst = HoverButton(
             f_dst_btns, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
@@ -3600,8 +4146,8 @@ class App(tk.Tk):
         self.entry_card_year.pack(side=tk.LEFT, padx=1)
 
         self.btn_card_datepicker = HoverButton(
-            self.f_card_date_inputs, hover_bg=COLOR_ACCENT, hover_fg="#ffffff",
-            text=" Calendário ", bg=COLOR_BORDER, fg=COLOR_TEXT_PRIMARY, bd=0,
+            self.f_card_date_inputs, hover_bg=COLOR_ACCENT, hover_fg=COLOR_ON_ACCENT,
+            text=" Calendário ", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=0,
             font=("Segoe UI", 8, "bold"), height=1, command=self.open_card_datepicker_modal
         )
         self.btn_card_datepicker.pack(side=tk.LEFT, padx=(6, 2))
@@ -3662,12 +4208,13 @@ class App(tk.Tk):
         self.card_terminal = tk.Text(right_panel, bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY, insertbackground=COLOR_TEXT_PRIMARY, font=("Consolas", 9), bd=0)
         self.card_terminal.pack(fill=tk.BOTH, expand=True, padx=15, pady=5)
 
-        self.card_terminal.tag_config("green", foreground=COLOR_ACCENT)
+        self.card_terminal.tag_config("green", foreground=COLOR_SUCCESS)
         self.card_terminal.tag_config("red", foreground=COLOR_DANGER)
         self.card_terminal.tag_config("warning", foreground=COLOR_WARNING)
-        self.card_terminal.tag_config("cyan", foreground="#00e1ff")
+        self.card_terminal.tag_config("cyan", foreground=COLOR_INFO)
         self.card_terminal.tag_config("normal", foreground=COLOR_TEXT_PRIMARY)
         self.card_terminal.tag_config("muted", foreground=COLOR_TEXT_MUTED)
+        self.card_terminal.config(state=tk.DISABLED)
 
         # Rodapé do Terminal
         bottom_term_frame = tk.Frame(right_panel, bg=COLOR_BG_CARD)
@@ -3726,7 +4273,9 @@ class App(tk.Tk):
         messagebox.showinfo("Informação", "Nenhum diretório raiz de projetos válido configurado na aba 'Pastas'.", parent=self)
 
     def clear_card_log(self):
+        self.card_terminal.config(state=tk.NORMAL)
         self.card_terminal.delete("1.0", tk.END)
+        self.card_terminal.config(state=tk.DISABLED)
         self.progress_card['value'] = 0
         self.lbl_card_status.config(text="Pronto.")
 
@@ -3873,9 +4422,11 @@ class App(tk.Tk):
             pass
 
     def log_card_copy(self, msg, tag="normal", scroll=True):
+        self.card_terminal.config(state=tk.NORMAL)
         self.card_terminal.insert(tk.END, msg + "\n", tag)
         if scroll:
             self.card_terminal.see(tk.END)
+        self.card_terminal.config(state=tk.DISABLED)
 
     def prompt_conflict_resolution(self, filename, subfolder, src_path, dst_path):
         """Dispara diálogo modal thread-safe para resolução de conflitos de arquivo"""
@@ -4146,8 +4697,16 @@ class App(tk.Tk):
                     self.after(0, lambda: self._update_card_progress(0, "Operação cancelada."))
                     return
 
-                # Filtra diretórios ocultos/sistema do cartão de memória
-                dirs[:] = [d for d in dirs if d.lower() not in SYSTEM_DIRS_IGNORE and not d.startswith(".")]
+                # Filtra diretórios ocultos/sistema do cartão de memória e auto-exclusão portable
+                dirs[:] = [
+                    d for d in dirs
+                    if d.lower() not in SYSTEM_DIRS_IGNORE
+                    and not d.startswith(".")
+                    and not (
+                        getattr(self, "portable_mode", False)
+                        and os.path.normcase(os.path.abspath(os.path.join(from_long_path(root_raw), d))) in self.portable_exclude_dirs
+                    )
+                ]
 
                 root = from_long_path(root_raw)
                 rel_dir = safe_relpath(root, src_dir)
@@ -4163,9 +4722,13 @@ class App(tk.Tk):
                     if f.lower() in SYSTEM_IGNORES or f.startswith("._"):
                         continue
 
+                    full_path = os.path.join(root, f)
+                    if getattr(self, "portable_mode", False):
+                        if os.path.normcase(os.path.abspath(full_path)) in self.portable_exclude_files:
+                            continue
+
                     ext = os.path.splitext(f)[1].lower()
                     if match_all or ext in selected_exts:
-                        full_path = os.path.join(root, f)
                         try:
                             st = os.stat(to_long_path(full_path))
                             c_date, m_date = self.get_file_dates(full_path, stat_result=st)
@@ -4464,11 +5027,52 @@ class App(tk.Tk):
         self.paned_diff = tk.PanedWindow(self.tab_diff, orient=tk.HORIZONTAL, bg=COLOR_BORDER, bd=0, sashwidth=6, sashrelief="flat", showhandle=True, handlesize=8, handlepad=8)
         self.paned_diff.pack(fill=tk.BOTH, expand=True)
 
-        left_panel = ScrollablePanel(self.paned_diff, bg=COLOR_BG_DARK, width=400)
+        left_container = tk.Frame(self.paned_diff, bg=COLOR_BG_DARK, width=400)
+        left_panel = ScrollablePanel(left_container, bg=COLOR_BG_DARK, width=400)
         right_panel = ttk.LabelFrame(self.paned_diff, text=" Resultados da Comparação ")
 
-        self.paned_diff.add(left_panel, minsize=370)
+        self.paned_diff.add(left_container, minsize=370)
         self.paned_diff.add(right_panel, minsize=420)
+
+        # Rodapé fixo de ações (Tab 6)
+        f_actions_sep = tk.Frame(left_container, bg=COLOR_BORDER, height=1)
+        f_actions_sep.pack(side=tk.BOTTOM, fill=tk.X)
+        f_actions = tk.Frame(left_container, bg=COLOR_BG_DARK)
+        f_actions.pack(side=tk.BOTTOM, fill=tk.X, padx=15, pady=(8, 10))
+
+        self.btn_diff_start = RoundedButton(
+            f_actions, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text="COMPARAR PASTAS AGORA", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT,
+            font=("Segoe UI", 9, "bold"), height=36, command=self.start_diff_comparison
+        )
+        self.btn_diff_start.pack(fill=tk.X, pady=(0, 4))
+
+        f_sub_act = tk.Frame(f_actions, bg=COLOR_BG_DARK)
+        f_sub_act.pack(fill=tk.X, pady=(0, 6))
+
+        self.btn_diff_cancel = RoundedButton(
+            f_sub_act, hover_bg=COLOR_DANGER_HOVER, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Cancelar", bg=COLOR_DANGER_BG, fg=COLOR_TEXT_PRIMARY,
+            font=("Segoe UI", 8, "bold"), height=30, command=self.cancel_diff_comparison
+        )
+        self.btn_diff_cancel.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
+        self.btn_diff_cancel.config(state="disabled")
+
+        self.btn_diff_save_md_left = RoundedButton(
+            f_sub_act, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Relatório (.md)", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY,
+            border_color=COLOR_BORDER_STRONG, font=("Segoe UI", 8, "bold"), height=30,
+            command=self.export_diff_markdown
+        )
+        self.btn_diff_save_md_left.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(4, 0))
+
+        self.diff_progress = ttk.Progressbar(f_actions, mode="indeterminate", style="TProgressbar")
+        self.diff_progress.pack(fill=tk.X, pady=(0, 3))
+
+        self.lbl_diff_status = ttk.Label(f_actions, text="Aguardando início...", style="Sub.TLabel")
+        self.lbl_diff_status.pack(anchor="w")
+
+        left_panel.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         # --- SELEÇÃO DE PASTAS ---
         lf_dirs = ttk.LabelFrame(left_panel.content, text=" Diretórios para Análise ")
@@ -4482,13 +5086,13 @@ class App(tk.Tk):
         f_btn_a = tk.Frame(lf_dirs, bg=COLOR_BG_CARD)
         f_btn_a.pack(fill=tk.X, padx=8, pady=(1, 2))
         btn_browse_a = HoverButton(
-            f_btn_a, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Procurar Pasta A", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            f_btn_a, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Procurar Pasta A", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=self.browse_diff_dir_a
         )
         btn_browse_a.pack(side=tk.RIGHT)
 
-        self.lbl_diff_storage_a = tk.Label(lf_dirs, text="", font=("Segoe UI", 8, "bold"), bg=COLOR_BG_CARD, fg="#81c784", anchor="w")
+        self.lbl_diff_storage_a = tk.Label(lf_dirs, text="", font=("Segoe UI", 8, "bold"), bg=COLOR_BG_CARD, fg=COLOR_SUCCESS, anchor="w")
         self.lbl_diff_storage_a.pack(fill=tk.X, padx=8, pady=(0, 4))
 
         # Pasta B (Comparação)
@@ -4500,20 +5104,20 @@ class App(tk.Tk):
         f_btn_b.pack(fill=tk.X, padx=8, pady=(2, 2))
 
         btn_swap = HoverButton(
-            f_btn_b, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Inverter (A ⇄ B)", bg=COLOR_BG_CARD, fg=COLOR_TEXT_MUTED, bd=1, relief="solid",
+            f_btn_b, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Inverter (A ⇄ B)", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_SECONDARY, bd=1, relief="solid",
             font=("Segoe UI", 8), command=self.swap_diff_dirs
         )
         btn_swap.pack(side=tk.LEFT)
 
         btn_browse_b = HoverButton(
-            f_btn_b, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Procurar Pasta B", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            f_btn_b, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Procurar Pasta B", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=self.browse_diff_dir_b
         )
         btn_browse_b.pack(side=tk.RIGHT)
 
-        self.lbl_diff_storage_b = tk.Label(lf_dirs, text="", font=("Segoe UI", 8, "bold"), bg=COLOR_BG_CARD, fg="#81c784", anchor="w")
+        self.lbl_diff_storage_b = tk.Label(lf_dirs, text="", font=("Segoe UI", 8, "bold"), bg=COLOR_BG_CARD, fg=COLOR_SUCCESS, anchor="w")
         self.lbl_diff_storage_b.pack(fill=tk.X, padx=8, pady=(0, 6))
 
         # --- METADADOS E CRITÉRIOS DE COMPARAÇÃO ---
@@ -4568,7 +5172,7 @@ class App(tk.Tk):
         self.lbl_diff_count_total = ttk.Label(f_grid, text="0", font=("Segoe UI", 9, "bold"))
         self.lbl_diff_count_total.grid(row=0, column=1, sticky="e", pady=2)
 
-        ttk.Label(f_grid, text="⚠Diferentes:").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Label(f_grid, text="⚠ Diferentes:").grid(row=1, column=0, sticky="w", pady=2)
         self.lbl_diff_count_diff = tk.Label(f_grid, text="0", font=("Segoe UI", 9, "bold"), bg=COLOR_BG_CARD, fg=COLOR_DIFF_TAG)
         self.lbl_diff_count_diff.grid(row=1, column=1, sticky="e", pady=2)
 
@@ -4586,58 +5190,30 @@ class App(tk.Tk):
 
         # --- SINCRONIZAÇÃO E CÓPIA DE FALTANTES ---
         lf_sync = ttk.LabelFrame(left_panel.content, text=" ⚡ Cópia de Faltantes & Sincronização ")
-        lf_sync.pack(side=tk.TOP, fill=tk.X, padx=15, pady=8)
+        lf_sync.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(8, 15))
 
         ttk.Label(lf_sync, text="Transfira com 1 clique os arquivos faltantes preservando subpastas:", style="Sub.TLabel", wraplength=340).pack(anchor="w", padx=8, pady=(4, 6))
 
         self.btn_copy_a_to_b = HoverButton(
-            lf_sync, text="Copiar Faltantes: A ➜ B (0)", bg=COLOR_BG_INPUT, fg=COLOR_ONLY_A_TAG,
-            hover_bg=COLOR_BORDER, hover_fg="#ffffff", bd=1, relief="solid",
+            lf_sync, text="Copiar Faltantes: A ➜ B (0)", bg=COLOR_BG_ELEVATED, fg=COLOR_ONLY_A_TAG,
+            hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=lambda: self.copy_missing_files("a_to_b")
         )
         self.btn_copy_a_to_b.pack(fill=tk.X, padx=8, pady=3)
 
         self.btn_copy_b_to_a = HoverButton(
-            lf_sync, text="Copiar Faltantes: B ➜ A (0)", bg=COLOR_BG_INPUT, fg=COLOR_ONLY_B_TAG,
-            hover_bg=COLOR_BORDER, hover_fg="#ffffff", bd=1, relief="solid",
+            lf_sync, text="Copiar Faltantes: B ➜ A (0)", bg=COLOR_BG_ELEVATED, fg=COLOR_ONLY_B_TAG,
+            hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=lambda: self.copy_missing_files("b_to_a")
         )
         self.btn_copy_b_to_a.pack(fill=tk.X, padx=8, pady=3)
 
         self.btn_copy_selected = HoverButton(
-            lf_sync, text="Copiar Item(ns) Selecionado(s)...", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY,
-            hover_bg=COLOR_BORDER, hover_fg=COLOR_ACCENT, bd=1, relief="solid",
+            lf_sync, text="Copiar Item(ns) Selecionado(s)...", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY,
+            hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_ACCENT_HOVER, bd=1, relief="solid",
             font=("Segoe UI", 8), command=self.copy_selected_diff_items
         )
         self.btn_copy_selected.pack(fill=tk.X, padx=8, pady=(3, 8))
-
-        # --- AÇÕES E PROGRESSO ---
-        self.btn_diff_start = RoundedButton(
-            left_panel.content, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text="COMPARAR PASTAS AGORA", bg=COLOR_ACCENT, fg="#ffffff",
-            font=("Segoe UI", 9, "bold"), height=38, command=self.start_diff_comparison
-        )
-        self.btn_diff_start.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(10, 4))
-
-        self.btn_diff_cancel = RoundedButton(
-            left_panel.content, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Cancelar Análise / Cópia", bg=COLOR_BG_CARD, fg=COLOR_TEXT_MUTED,
-            font=("Segoe UI", 8), height=30, command=self.cancel_diff_comparison
-        )
-        self.btn_diff_cancel.pack(side=tk.TOP, fill=tk.X, padx=15, pady=2)
-
-        self.btn_diff_save_md_left = RoundedButton(
-            left_panel.content, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Salvar Relatório (.md)", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY,
-            font=("Segoe UI", 9, "bold"), height=36, command=self.export_diff_markdown
-        )
-        self.btn_diff_save_md_left.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(8, 4))
-
-        self.diff_progress = ttk.Progressbar(left_panel.content, mode="indeterminate", style="TProgressbar")
-        self.diff_progress.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(8, 2))
-
-        self.lbl_diff_status = ttk.Label(left_panel.content, text="Aguardando início...", style="Sub.TLabel")
-        self.lbl_diff_status.pack(side=tk.TOP, anchor="w", padx=15, pady=(0, 15))
 
         # ==================== PAINEL DA DIREITA: RESULTADOS ====================
         toolbar = FlowFrame(right_panel, bg=COLOR_BG_CARD, padx=2, pady=2)
@@ -4645,23 +5221,23 @@ class App(tk.Tk):
         self.diff_toolbar = toolbar
 
         # Botões de filtro rápido
-        self.btn_filter_all = HoverButton(toolbar, text="Todos (0)", bg=COLOR_BORDER, fg="#ffffff", hover_bg=COLOR_ACCENT, hover_fg="#ffffff",
+        self.btn_filter_all = HoverButton(toolbar, text="Todos (0)", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
                                           bd=1, relief="solid", font=("Segoe UI", 8, "bold"), command=lambda: self.set_diff_filter("all"))
         toolbar.add_widget(self.btn_filter_all)
 
-        self.btn_filter_diff = HoverButton(toolbar, text="Diferentes (0)", bg=COLOR_BG_INPUT, fg=COLOR_DIFF_TAG, hover_bg=COLOR_BORDER, hover_fg=COLOR_DIFF_TAG,
+        self.btn_filter_diff = HoverButton(toolbar, text="Diferentes (0)", bg=COLOR_BG_ELEVATED, fg=COLOR_DIFF_TAG, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_DIFF_TAG,
                                            bd=1, relief="solid", font=("Segoe UI", 8, "bold"), command=lambda: self.set_diff_filter("diff"))
         toolbar.add_widget(self.btn_filter_diff)
 
-        self.btn_filter_only_a = HoverButton(toolbar, text="Apenas em A (0)", bg=COLOR_BG_INPUT, fg=COLOR_ONLY_A_TAG, hover_bg=COLOR_BORDER, hover_fg=COLOR_ONLY_A_TAG,
+        self.btn_filter_only_a = HoverButton(toolbar, text="Apenas em A (0)", bg=COLOR_BG_ELEVATED, fg=COLOR_ONLY_A_TAG, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_ONLY_A_TAG,
                                              bd=1, relief="solid", font=("Segoe UI", 8, "bold"), command=lambda: self.set_diff_filter("only_a"))
         toolbar.add_widget(self.btn_filter_only_a)
 
-        self.btn_filter_only_b = HoverButton(toolbar, text="Apenas em B (0)", bg=COLOR_BG_INPUT, fg=COLOR_ONLY_B_TAG, hover_bg=COLOR_BORDER, hover_fg=COLOR_ONLY_B_TAG,
+        self.btn_filter_only_b = HoverButton(toolbar, text="Apenas em B (0)", bg=COLOR_BG_ELEVATED, fg=COLOR_ONLY_B_TAG, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_ONLY_B_TAG,
                                              bd=1, relief="solid", font=("Segoe UI", 8, "bold"), command=lambda: self.set_diff_filter("only_b"))
         toolbar.add_widget(self.btn_filter_only_b)
 
-        self.btn_filter_match = HoverButton(toolbar, text="Idênticos (0)", bg=COLOR_BG_INPUT, fg=COLOR_MATCH_TAG, hover_bg=COLOR_BORDER, hover_fg=COLOR_MATCH_TAG,
+        self.btn_filter_match = HoverButton(toolbar, text="Idênticos (0)", bg=COLOR_BG_ELEVATED, fg=COLOR_MATCH_TAG, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_MATCH_TAG,
                                             bd=1, relief="solid", font=("Segoe UI", 8, "bold"), command=lambda: self.set_diff_filter("match"))
         toolbar.add_widget(self.btn_filter_match)
 
@@ -4676,29 +5252,29 @@ class App(tk.Tk):
 
         # Botões de transferência rápida
         self.btn_tb_copy_a_to_b = HoverButton(
-            toolbar, hover_bg=COLOR_BORDER, hover_fg=COLOR_ONLY_A_TAG,
-            text="Copiar A ➜ B", bg=COLOR_BG_INPUT, fg=COLOR_ONLY_A_TAG, bd=1, relief="solid",
+            toolbar, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_ONLY_A_TAG,
+            text="Copiar A ➜ B", bg=COLOR_BG_ELEVATED, fg=COLOR_ONLY_A_TAG, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=lambda: self.copy_missing_files("a_to_b")
         )
         toolbar.add_widget(self.btn_tb_copy_a_to_b)
 
         self.btn_tb_copy_b_to_a = HoverButton(
-            toolbar, hover_bg=COLOR_BORDER, hover_fg=COLOR_ONLY_B_TAG,
-            text="Copiar B ➜ A", bg=COLOR_BG_INPUT, fg=COLOR_ONLY_B_TAG, bd=1, relief="solid",
+            toolbar, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_ONLY_B_TAG,
+            text="Copiar B ➜ A", bg=COLOR_BG_ELEVATED, fg=COLOR_ONLY_B_TAG, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=lambda: self.copy_missing_files("b_to_a")
         )
         toolbar.add_widget(self.btn_tb_copy_b_to_a)
 
         btn_open_file = HoverButton(
-            toolbar, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Abrir Arquivo", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            toolbar, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Abrir Arquivo", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8), command=self.open_diff_selected_file
         )
         toolbar.add_widget(btn_open_file)
 
         btn_save_md_right = HoverButton(
-            toolbar, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text="Relatório (.md)", bg=COLOR_ACCENT, fg="#ffffff", bd=1, relief="solid",
+            toolbar, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text="Relatório (.md)", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=self.export_diff_markdown
         )
         toolbar.add_widget(btn_save_md_right)
@@ -4714,13 +5290,19 @@ class App(tk.Tk):
         self.diff_scroll_x = ttk.Scrollbar(tree_container, orient="horizontal", command=self.diff_tree.xview, style="Horizontal.TScrollbar")
         self.diff_tree.configure(yscrollcommand=self.diff_scroll_y.set, xscrollcommand=self.diff_scroll_x.set)
 
-        self.diff_tree.heading("status", text="Status")
-        self.diff_tree.heading("rel_path", text="Caminho Relativo")
-        self.diff_tree.heading("size_a", text="Tamanho A")
-        self.diff_tree.heading("size_b", text="Tamanho B")
-        self.diff_tree.heading("mtime_a", text="Modificação A")
-        self.diff_tree.heading("mtime_b", text="Modificação B")
-        self.diff_tree.heading("details", text="Detalhes da Comparação")
+        self._diff_heading_titles = {
+            "status": "Status",
+            "rel_path": "Caminho Relativo",
+            "size_a": "Tamanho A",
+            "size_b": "Tamanho B",
+            "mtime_a": "Modificação A",
+            "mtime_b": "Modificação B",
+            "details": "Detalhes da Comparação",
+        }
+        self._diff_sort_col = None
+        self._diff_sort_desc = False
+        for col_id, col_title in self._diff_heading_titles.items():
+            self.diff_tree.heading(col_id, text=col_title, command=lambda c=col_id: self.sort_diff_by_column(c))
 
         self.diff_tree.column("status", width=110, anchor="center")
         self.diff_tree.column("rel_path", width=260, anchor="w")
@@ -4730,7 +5312,9 @@ class App(tk.Tk):
         self.diff_tree.column("mtime_b", width=125, anchor="center")
         self.diff_tree.column("details", width=280, anchor="w")
 
-        # Tags de cores
+        # Tags de cores + zebra
+        self.diff_tree.tag_configure("even", background=COLOR_BG_CARD)
+        self.diff_tree.tag_configure("odd", background=COLOR_BG_ROW_ALT)
         self.diff_tree.tag_configure("diff", foreground=COLOR_DIFF_TAG)
         self.diff_tree.tag_configure("only_a", foreground=COLOR_ONLY_A_TAG)
         self.diff_tree.tag_configure("only_b", foreground=COLOR_ONLY_B_TAG)
@@ -4743,7 +5327,7 @@ class App(tk.Tk):
         self.diff_tree.bind("<Double-1>", lambda e: self.open_diff_selected_file())
 
         # Menu Contextual (Botão Direito)
-        self.diff_context_menu = tk.Menu(self, tearoff=0, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activebackground=COLOR_ACCENT, activeforeground="#000000", font=("Segoe UI", 9))
+        self.diff_context_menu = tk.Menu(self, tearoff=0, bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, activebackground=COLOR_ACCENT, activeforeground=COLOR_ON_ACCENT, font=("Segoe UI", 9))
         self.diff_context_menu.add_command(label="Copiar Selecionado(s): A ➜ B", command=lambda: self.copy_selected_diff_items("a_to_b"))
         self.diff_context_menu.add_command(label="Copiar Selecionado(s): B ➜ A", command=lambda: self.copy_selected_diff_items("b_to_a"))
         self.diff_context_menu.add_separator()
@@ -4753,6 +5337,8 @@ class App(tk.Tk):
         self.diff_context_menu.add_command(label="Copiar Caminho Relativo", command=self.copy_diff_rel_path_to_clipboard)
 
         self.diff_tree.bind("<Button-3>", self.show_diff_context_menu)
+        if sys.platform == "darwin":
+            self.diff_tree.bind("<Button-2>", self.show_diff_context_menu)
 
         # Status inferior
         status_bar = tk.Frame(right_panel, bg=COLOR_BG_CARD, padx=8, pady=4)
@@ -4872,7 +5458,8 @@ class App(tk.Tk):
                 ignore_hidden=ignore_hidden,
                 tolerance=tolerance,
                 stop_event=self.diff_stop_event,
-                status_callback=lambda msg: self.after(0, lambda m=msg: self.lbl_diff_status.config(text=m))
+                status_callback=lambda msg: self.after(0, lambda m=msg: self.lbl_diff_status.config(text=m)),
+                exclude_paths=self.portable_exclude_paths if getattr(self, "portable_mode", False) else None
             )
 
             if results is None or self.diff_stop_event.is_set():
@@ -4935,19 +5522,57 @@ class App(tk.Tk):
 
     def set_diff_filter(self, filter_key):
         self.diff_active_filter = filter_key
-        # Atualiza estilos dos botões de filtro
         btns = [
-            ("all", self.btn_filter_all),
-            ("diff", self.btn_filter_diff),
-            ("only_a", self.btn_filter_only_a),
-            ("only_b", self.btn_filter_only_b),
-            ("match", self.btn_filter_match)
+            ("all", self.btn_filter_all, COLOR_TEXT_PRIMARY),
+            ("diff", self.btn_filter_diff, COLOR_DIFF_TAG),
+            ("only_a", self.btn_filter_only_a, COLOR_ONLY_A_TAG),
+            ("only_b", self.btn_filter_only_b, COLOR_ONLY_B_TAG),
+            ("match", self.btn_filter_match, COLOR_MATCH_TAG),
         ]
-        for key, btn in btns:
+        for key, btn, tag_fg in btns:
             if key == filter_key:
-                btn.config(bg=COLOR_BORDER, fg="#ffffff")
+                btn.set_colors(bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT)
             else:
-                btn.config(bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY)
+                btn.set_colors(bg=COLOR_BG_ELEVATED, fg=tag_fg, hover_bg=COLOR_BORDER_STRONG, hover_fg=tag_fg)
+        self.filter_diff_results()
+
+    def sort_diff_by_column(self, col):
+        """Ordena os resultados da comparação ao clicar no cabeçalho da coluna"""
+        if not self.diff_results:
+            return
+        if getattr(self, "_diff_sort_col", None) == col:
+            self._diff_sort_desc = not getattr(self, "_diff_sort_desc", False)
+        else:
+            self._diff_sort_col = col
+            self._diff_sort_desc = False
+
+        desc = self._diff_sort_desc
+
+        def _key_fn(item):
+            if col == "status":
+                return item.get("status_text", "").lower()
+            if col == "rel_path":
+                return item.get("rel_path", "").lower()
+            if col == "size_a":
+                v = item.get("size_a")
+                return (-1 if v is None else v)
+            if col == "size_b":
+                v = item.get("size_b")
+                return (-1 if v is None else v)
+            if col == "mtime_a":
+                v = item.get("mtime_a")
+                return (-1.0 if v is None else float(v))
+            if col == "mtime_b":
+                v = item.get("mtime_b")
+                return (-1.0 if v is None else float(v))
+            return item.get("details", "").lower()
+
+        self.diff_results.sort(key=_key_fn, reverse=desc)
+
+        arrow = " ▼" if desc else " ▲"
+        for cid, base_title in self._diff_heading_titles.items():
+            self.diff_tree.heading(cid, text=f"{base_title}{arrow if cid == col else ''}")
+
         self.filter_diff_results()
 
     def _schedule_diff_filter(self, delay_ms=180):
@@ -5014,7 +5639,7 @@ class App(tk.Tk):
         end_idx = min(start_idx + chunk_size, len(filtered))
         tree = self.diff_tree
 
-        for item in filtered[start_idx:end_idx]:
+        for idx_offset, item in enumerate(filtered[start_idx:end_idx]):
             sa = item.get("_size_a_str")
             if sa is None:
                 sa = format_size(item["size_a"]) if item["size_a"] is not None else "-"
@@ -5032,10 +5657,11 @@ class App(tk.Tk):
                 mb = datetime.datetime.fromtimestamp(item["mtime_b"]).strftime("%d/%m/%Y %H:%M") if item["mtime_b"] is not None else "-"
                 item["_mtime_b_str"] = mb
 
+            row_zebra = "even" if (start_idx + idx_offset) % 2 == 0 else "odd"
             tree.insert(
                 "", tk.END,
                 values=(item["status_text"], item["rel_path"], sa, sb, ma, mb, item["details"]),
-                tags=(item["status"],)
+                tags=(item["status"], row_zebra)
             )
 
         if end_idx < len(filtered):
@@ -5601,11 +6227,34 @@ class App(tk.Tk):
         self.paned_netdrive = tk.PanedWindow(self.tab_netdrive, orient=tk.HORIZONTAL, bg=COLOR_BORDER, bd=0, sashwidth=6, sashrelief="flat", showhandle=True, handlesize=8, handlepad=8)
         self.paned_netdrive.pack(fill=tk.BOTH, expand=True)
 
-        left_panel = ScrollablePanel(self.paned_netdrive, bg=COLOR_BG_DARK, width=400)
+        left_container = tk.Frame(self.paned_netdrive, bg=COLOR_BG_DARK, width=400)
+        left_panel = ScrollablePanel(left_container, bg=COLOR_BG_DARK, width=400)
         right_panel = ttk.LabelFrame(self.paned_netdrive, text=" Unidades Mapeadas & Gerenciamento ")
 
-        self.paned_netdrive.add(left_panel, minsize=370)
+        self.paned_netdrive.add(left_container, minsize=370)
         self.paned_netdrive.add(right_panel, minsize=420)
+
+        # Rodapé fixo de ações (Tab 7)
+        f_actions_sep = tk.Frame(left_container, bg=COLOR_BORDER, height=1)
+        f_actions_sep.pack(side=tk.BOTTOM, fill=tk.X)
+        f_actions = tk.Frame(left_container, bg=COLOR_BG_DARK)
+        f_actions.pack(side=tk.BOTTOM, fill=tk.X, padx=15, pady=(8, 12))
+
+        btn_map_now = HoverButton(
+            f_actions, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text="Mapear Unidade", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT, bd=1, relief="solid",
+            font=("Segoe UI", 9, "bold"), padx=14, pady=6, command=self.execute_map_drive
+        )
+        btn_map_now.pack(side=tk.LEFT, padx=(0, 8))
+
+        btn_clear = HoverButton(
+            f_actions, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Limpar Campos", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            font=("Segoe UI", 8), padx=10, pady=6, command=self.clear_netdrive_fields
+        )
+        btn_clear.pack(side=tk.LEFT)
+
+        left_panel.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         # --- CONFIGURAÇÃO DO NOVO MAPEAMENTO ---
         lf_map = ttk.LabelFrame(left_panel.content, text=" Novo Mapeamento de Unidade ")
@@ -5622,8 +6271,8 @@ class App(tk.Tk):
         entry_net_path.pack(fill=tk.X, padx=8, pady=2)
 
         btn_browse_path = HoverButton(
-            lf_map, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Procurar Pasta Local...", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            lf_map, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Procurar Pasta Local...", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), command=self.browse_netdrive_path
         )
         btn_browse_path.pack(anchor="e", padx=8, pady=(2, 6))
@@ -5633,16 +6282,16 @@ class App(tk.Tk):
         f_type = tk.Frame(lf_map, bg=COLOR_BG_CARD)
         f_type.pack(fill=tk.X, padx=8, pady=2)
         rb_unc = tk.Radiobutton(f_type, text=r"Rede UNC (\\localhost\C$...)", variable=self.var_netdrive_type, value="unc",
-                                bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
+                                bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
         rb_unc.pack(anchor="w", pady=1)
         rb_subst = tk.Radiobutton(f_type, text="Unidade Virtual Local (subst)", variable=self.var_netdrive_type, value="subst",
-                                  bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
+                                  bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD)
         rb_subst.pack(anchor="w", pady=1)
 
         # Opção de Persistência no Logon
         cb_persist = tk.Checkbutton(
             lf_map, text="Remapear no logon do Windows (Persistente)", variable=self.var_netdrive_persistent,
-            bg=COLOR_BG_CARD, fg=COLOR_ACCENT, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD,
+            bg=COLOR_BG_CARD, fg=COLOR_ACCENT, activeforeground=COLOR_ACCENT, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD,
             font=("Segoe UI", 9, "bold")
         )
         cb_persist.pack(anchor="w", padx=8, pady=(6, 4))
@@ -5650,7 +6299,7 @@ class App(tk.Tk):
         # Opção de Credenciais
         cb_creds = tk.Checkbutton(
             lf_map, text="Usar credenciais de rede específicas", variable=self.var_netdrive_use_creds,
-            bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD,
+            bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activeforeground=COLOR_TEXT_PRIMARY, selectcolor=COLOR_BG_INPUT, activebackground=COLOR_BG_CARD,
             command=self._on_toggle_netdrive_creds
         )
         cb_creds.pack(anchor="w", padx=8, pady=(2, 4))
@@ -5669,33 +6318,15 @@ class App(tk.Tk):
 
         # Dica / Informações
         note_frame = tk.Frame(left_panel.content, bg=COLOR_BG_CARD, bd=1, relief="solid")
-        note_frame.pack(side=tk.TOP, fill=tk.X, padx=15, pady=8)
+        note_frame.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(8, 15))
         lbl_nt = ttk.Label(note_frame, text="COMO FUNCIONA NO WINDOWS", font=("Segoe UI", 9, "bold"), foreground=COLOR_WARNING)
         lbl_nt.pack(anchor="w", padx=8, pady=(6, 2))
 
-        lbl_desc = tk.Text(note_frame, wrap=tk.WORD, bg=COLOR_BG_CARD, fg=COLOR_TEXT_MUTED, bd=0, font=("Segoe UI", 8), height=6)
+        lbl_desc = tk.Text(note_frame, wrap=tk.WORD, bg=COLOR_BG_CARD, fg=COLOR_TEXT_SECONDARY, bd=0, font=("Segoe UI", 8), height=6)
         lbl_desc.pack(fill=tk.X, padx=8, pady=(0, 6))
         lbl_desc.insert(tk.END, "• Modo Rede UNC: Utiliza o comando 'net use' com /persistent:yes para que o Windows reconecte a unidade automaticamente a cada logon.\n\n"
                                 "• Modo Virtual (subst): Cria uma unidade de disco rápida mapeada diretamente para uma pasta local, registrando no início de sessão do usuário se persistente.")
         lbl_desc.config(state=tk.DISABLED)
-
-        # Botões de Ação
-        f_actions = tk.Frame(left_panel.content, bg=COLOR_BG_CARD)
-        f_actions.pack(side=tk.TOP, fill=tk.X, padx=15, pady=(10, 15))
-
-        btn_map_now = HoverButton(
-            f_actions, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text="Mapear Unidade", bg=COLOR_ACCENT, fg="#ffffff", bd=1, relief="solid",
-            font=("Segoe UI", 9, "bold"), padx=10, pady=4, command=self.execute_map_drive
-        )
-        btn_map_now.pack(side=tk.LEFT, padx=(0, 6))
-
-        btn_clear = HoverButton(
-            f_actions, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Limpar Campos", bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
-            font=("Segoe UI", 8), padx=8, pady=4, command=self.clear_netdrive_fields
-        )
-        btn_clear.pack(side=tk.LEFT)
 
         # ==================== PAINEL DA DIREITA: GERENCIAMENTO ====================
         toolbar = FlowFrame(right_panel, bg=COLOR_BG_CARD, padx=3, pady=3)
@@ -5703,36 +6334,36 @@ class App(tk.Tk):
         self.netdrive_toolbar = toolbar
 
         btn_refresh = HoverButton(
-            toolbar, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Atualizar Lista", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            toolbar, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Atualizar Lista", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), padx=8, pady=3, command=self.refresh_mapped_drives
         )
         toolbar.add_widget(btn_refresh)
 
         btn_open_exp = HoverButton(
-            toolbar, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Abrir no Explorer", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            toolbar, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Abrir no Explorer", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8), padx=8, pady=3, command=self.open_selected_netdrive
         )
         toolbar.add_widget(btn_open_exp)
 
         btn_rename = HoverButton(
-            toolbar, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Personalizar Unidade", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
+            toolbar, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Personalizar Unidade", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8), padx=8, pady=3, command=self.customize_selected_netdrive
         )
         toolbar.add_widget(btn_rename)
 
         btn_del_sel = HoverButton(
-            toolbar, hover_bg=COLOR_BORDER, hover_fg="#ffffff",
-            text="Desconectar Selecionada", bg=COLOR_WARNING, fg="#131315", bd=1, relief="solid",
+            toolbar, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_WARNING,
+            text="Desconectar Selecionada", bg=COLOR_WARNING, fg=COLOR_ON_ACCENT, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), padx=8, pady=3, command=self.disconnect_selected_netdrive
         )
         toolbar.add_widget(btn_del_sel)
 
         btn_del_all = HoverButton(
-            toolbar, hover_bg="#d93847", hover_fg="#ffffff",
-            text="Desconectar TODAS", bg=COLOR_DANGER, fg="#ffffff", bd=1, relief="solid",
+            toolbar, hover_bg=COLOR_DANGER_HOVER, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Desconectar TODAS", bg=COLOR_DANGER_BG, fg=COLOR_TEXT_PRIMARY, bd=1, relief="solid",
             font=("Segoe UI", 8, "bold"), padx=8, pady=3, command=self.disconnect_all_netdrives
         )
         toolbar.add_widget(btn_del_all)
@@ -5747,13 +6378,19 @@ class App(tk.Tk):
         scroll_nd_y = ttk.Scrollbar(tree_frame, orient="vertical", command=self.netdrive_tree.yview, style="Vertical.TScrollbar")
         self.netdrive_tree.configure(yscrollcommand=scroll_nd_y.set)
 
-        self.netdrive_tree.heading("drive", text="Letra")
-        self.netdrive_tree.heading("label", text="Nome / Rótulo")
-        self.netdrive_tree.heading("icon", text="Ícone")
-        self.netdrive_tree.heading("target", text="Caminho Mapeado / Destino")
-        self.netdrive_tree.heading("type", text="Tipo")
-        self.netdrive_tree.heading("status", text="Status")
-        self.netdrive_tree.heading("persistent", text="Remapear no Logon")
+        self._netdrive_heading_titles = {
+            "drive": "Letra",
+            "label": "Nome / Rótulo",
+            "icon": "Ícone",
+            "target": "Caminho Mapeado / Destino",
+            "type": "Tipo",
+            "status": "Status",
+            "persistent": "Remapear no Logon",
+        }
+        self._netdrive_sort_col = None
+        self._netdrive_sort_desc = False
+        for cid, ctitle in self._netdrive_heading_titles.items():
+            self.netdrive_tree.heading(cid, text=ctitle, command=lambda c=cid: self.sort_netdrive_by_column(c))
 
         self.netdrive_tree.column("drive", width=50, anchor="center")
         self.netdrive_tree.column("label", width=130, anchor="w")
@@ -5763,32 +6400,37 @@ class App(tk.Tk):
         self.netdrive_tree.column("status", width=85, anchor="center")
         self.netdrive_tree.column("persistent", width=120, anchor="center")
 
+        self.netdrive_tree.tag_configure("even", background=COLOR_BG_CARD)
+        self.netdrive_tree.tag_configure("odd", background=COLOR_BG_ROW_ALT)
+
         scroll_nd_y.pack(side=tk.RIGHT, fill=tk.Y)
         self.netdrive_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
         self.netdrive_tree.bind("<Double-1>", lambda e: self.open_selected_netdrive())
 
         # Menu de contexto (botão direito)
-        self.netdrive_context_menu = tk.Menu(self, tearoff=0, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activebackground=COLOR_BORDER, activeforeground="#ffffff")
+        self.netdrive_context_menu = tk.Menu(self, tearoff=0, bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, activebackground=COLOR_ACCENT, activeforeground=COLOR_ON_ACCENT, font=("Segoe UI", 9))
         self.netdrive_context_menu.add_command(label="Abrir no Explorer", command=self.open_selected_netdrive)
         self.netdrive_context_menu.add_command(label="Personalizar Nome e Ícone...", command=self.customize_selected_netdrive)
         self.netdrive_context_menu.add_separator()
         self.netdrive_context_menu.add_command(label="Desconectar Esta Unidade", command=self.disconnect_selected_netdrive)
         self.netdrive_tree.bind("<Button-3>", self.show_netdrive_context_menu)
+        if sys.platform == "darwin":
+            self.netdrive_tree.bind("<Button-2>", self.show_netdrive_context_menu)
 
         # Terminal de Logs
         lf_log = ttk.LabelFrame(right_panel, text=" Log de Execução de Comandos ")
         lf_log.pack(fill=tk.BOTH, expand=True, padx=10, pady=(0, 8))
 
-        self.netdrive_terminal = tk.Text(lf_log, bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY, insertbackground=COLOR_TEXT_PRIMARY, font=("Consolas", 9), height=7)
+        self.netdrive_terminal = tk.Text(lf_log, bg=COLOR_BG_INPUT, fg=COLOR_TEXT_PRIMARY, insertbackground=COLOR_TEXT_PRIMARY, font=("Consolas", 9), height=7, bd=0)
         scroll_log = ttk.Scrollbar(lf_log, orient="vertical", command=self.netdrive_terminal.yview, style="Vertical.TScrollbar")
         self.netdrive_terminal.configure(yscrollcommand=scroll_log.set)
 
         self.netdrive_terminal.tag_config("normal", foreground=COLOR_TEXT_PRIMARY)
-        self.netdrive_terminal.tag_config("green", foreground=COLOR_ACCENT)
+        self.netdrive_terminal.tag_config("green", foreground=COLOR_SUCCESS)
         self.netdrive_terminal.tag_config("warning", foreground=COLOR_WARNING)
         self.netdrive_terminal.tag_config("red", foreground=COLOR_DANGER)
-        self.netdrive_terminal.tag_config("cyan", foreground="#64d2ff")
+        self.netdrive_terminal.tag_config("cyan", foreground=COLOR_INFO)
 
         scroll_log.pack(side=tk.RIGHT, fill=tk.Y)
         self.netdrive_terminal.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -5887,7 +6529,7 @@ class App(tk.Tk):
                 pass
 
             # Preenche Treeview
-            for item in mapped_list:
+            for idx, item in enumerate(mapped_list):
                 lbl = get_drive_label(item["drive"], item["target"]) or "-"
                 icon_path = get_drive_icon(item["drive"])
                 icon_disp = "Padrão"
@@ -5902,9 +6544,11 @@ class App(tk.Tk):
                         icon_disp = "☁ Nuvem"
                     else:
                         icon_disp = os.path.basename(icon_path)
+                row_zebra = "even" if idx % 2 == 0 else "odd"
                 self.netdrive_tree.insert(
                     "", tk.END,
-                    values=(item["drive"], lbl, icon_disp, item["target"], item["type"], item["status"], item["persistent"])
+                    values=(item["drive"], lbl, icon_disp, item["target"], item["type"], item["status"], item["persistent"]),
+                    tags=(row_zebra,)
                 )
 
             self.mapped_drives_cache = mapped_list
@@ -5937,6 +6581,28 @@ class App(tk.Tk):
 
         except Exception as e:
             self.log_netdrive(f"Falha ao atualizar unidades de rede: {str(e)}", "red")
+
+    def sort_netdrive_by_column(self, col):
+        """Ordena a tabela de unidades mapeadas ao clicar no cabeçalho"""
+        children = list(self.netdrive_tree.get_children(""))
+        if not children:
+            return
+        if getattr(self, "_netdrive_sort_col", None) == col:
+            self._netdrive_sort_desc = not getattr(self, "_netdrive_sort_desc", False)
+        else:
+            self._netdrive_sort_col = col
+            self._netdrive_sort_desc = False
+
+        col_idx = ("drive", "label", "icon", "target", "type", "status", "persistent").index(col)
+        rows = [(self.netdrive_tree.set(iid, col).lower(), self.netdrive_tree.item(iid, "values")) for iid in children]
+        rows.sort(key=lambda r: r[0], reverse=self._netdrive_sort_desc)
+        self.netdrive_tree.delete(*children)
+        for idx, (_, vals) in enumerate(rows):
+            self.netdrive_tree.insert("", tk.END, values=vals, tags=("even" if idx % 2 == 0 else "odd",))
+
+        arrow = " ▼" if self._netdrive_sort_desc else " ▲"
+        for cid, base_title in self._netdrive_heading_titles.items():
+            self.netdrive_tree.heading(cid, text=f"{base_title}{arrow if cid == col else ''}")
 
     def execute_map_drive(self):
         if sys.platform != "win32":
@@ -6289,8 +6955,12 @@ class App(tk.Tk):
                         else:
                             msg, tag = str(item), "normal"
                         active_tab = self.notebook.index(self.notebook.select())
-                        target_map = {1: "cleaner", 2: "backup", 3: "renamer", 4: "card_copy", 5: "diff", 6: "netdrive"}
-                        target = target_map.get(active_tab, "cleaner")
+                        if getattr(self, "portable_mode", False):
+                            target_map = {0: "card_copy", 1: "diff"}
+                            target = target_map.get(active_tab, "card_copy")
+                        else:
+                            target_map = {1: "cleaner", 2: "backup", 3: "renamer", 4: "card_copy", 5: "diff", 6: "netdrive"}
+                            target = target_map.get(active_tab, "cleaner")
 
                     if target == "cleaner":
                         self.log_clean(msg, tag, scroll=False)
@@ -6328,14 +6998,14 @@ class App(tk.Tk):
     # AUXILIAR: MÉTODOS DE UX (ROW HOVER & FOLDER EXISTENCE CHECK)
     # =========================================================================
     def on_enter_row(self, e, frame, cb, *btns):
-        frame.config(bg=COLOR_BG_INPUT)
-        cb.config(bg=COLOR_BG_INPUT, activebackground=COLOR_BG_INPUT)
-        
+        frame.config(bg=COLOR_BG_ELEVATED)
+        cb.config(bg=COLOR_BG_ELEVATED, activebackground=COLOR_BG_ELEVATED)
+
         for btn in btns:
             if btn:
-                btn.default_bg = COLOR_BG_INPUT
-                btn.default_fg = COLOR_TEXT_MUTED
-                btn.config(bg=COLOR_BG_INPUT, fg=COLOR_TEXT_MUTED)
+                btn.default_bg = COLOR_BG_ELEVATED
+                btn.default_fg = COLOR_TEXT_SECONDARY
+                btn.config(bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_SECONDARY)
 
     def on_leave_row(self, e, frame, cb, *btns):
         try:
@@ -6581,33 +7251,33 @@ class ConflictDialog(tk.Toplevel):
 
         # 1. Prefixar pasta filha
         btn_prefix = RoundedButton(
-            btn_frame, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text=f"Prefixar Nome da Subpasta ({subfolder}_{filename})", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY,
-            height=32, command=lambda: self._select_action("prefix")
+            btn_frame, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text=f"Prefixar Nome da Subpasta ({subfolder}_{filename})", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY,
+            border_color=COLOR_BORDER_STRONG, height=32, command=lambda: self._select_action("prefix")
         )
         btn_prefix.pack(fill=tk.X, pady=3)
 
         # 2. Adicionar sufixo
         btn_suffix = RoundedButton(
-            btn_frame, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text="Adicionar Sufixo Numérico (ex: arquivo_1.ext)", bg=COLOR_ACCENT, fg="#ffffff",
+            btn_frame, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text="Adicionar Sufixo Numérico (ex: arquivo_1.ext)", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT,
             height=32, command=lambda: self._select_action("suffix")
         )
         btn_suffix.pack(fill=tk.X, pady=3)
 
         # 3. Sobrescrever
         btn_overwrite = RoundedButton(
-            btn_frame, hover_bg="#c94a38", hover_fg="#ffffff",
-            text="Sobrescrever Arquivo no Destino", bg="#992b1d", fg="#ffffff",
+            btn_frame, hover_bg=COLOR_DANGER_HOVER, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Sobrescrever Arquivo no Destino", bg=COLOR_DANGER_BG, fg=COLOR_TEXT_PRIMARY,
             height=32, command=lambda: self._select_action("overwrite")
         )
         btn_overwrite.pack(fill=tk.X, pady=3)
 
         # 4. Pular
         btn_skip = RoundedButton(
-            btn_frame, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Pular Arquivo (Não Copiar)", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY,
-            height=32, command=lambda: self._select_action("skip")
+            btn_frame, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Pular Arquivo (Não Copiar)", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY,
+            border_color=COLOR_BORDER_STRONG, height=32, command=lambda: self._select_action("skip")
         )
         btn_skip.pack(fill=tk.X, pady=3)
 
@@ -6675,14 +7345,14 @@ class AddFolderDialog(tk.Toplevel):
         btn_frame.pack(fill=tk.X, padx=20, pady=15)
 
         self.btn_ok = RoundedButton(
-            btn_frame, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-            text="Adicionar", bg=COLOR_ACCENT, fg="#ffffff", height=32, command=self.on_ok
+            btn_frame, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+            text="Adicionar", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT, height=32, command=self.on_ok
         )
         self.btn_ok.pack(side=tk.TOP, fill=tk.X, pady=(0, 8))
 
         self.btn_cancel = RoundedButton(
-            btn_frame, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Cancelar", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, height=32, command=self.destroy
+            btn_frame, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Cancelar", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, border_color=COLOR_BORDER_STRONG, height=32, command=self.destroy
         )
         self.btn_cancel.pack(side=tk.TOP, fill=tk.X)
 
@@ -6797,44 +7467,48 @@ class DiffCopyErrorsDialog(tk.Toplevel):
         table_frame.grid_rowconfigure(0, weight=1)
         table_frame.grid_columnconfigure(0, weight=1)
 
+        self.tree.tag_configure("even", background=COLOR_BG_CARD)
+        self.tree.tag_configure("odd", background=COLOR_BG_ROW_ALT)
         self.tree.tag_configure("err", foreground=COLOR_DANGER)
 
         # Menu de contexto
-        self.context_menu = tk.Menu(self, tearoff=0, bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY, activebackground=COLOR_ACCENT, activeforeground="#ffffff")
+        self.context_menu = tk.Menu(self, tearoff=0, bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY, activebackground=COLOR_ACCENT, activeforeground=COLOR_ON_ACCENT, font=("Segoe UI", 9))
         self.context_menu.add_command(label="Copiar Caminho do Arquivo", command=self.copy_selected_path)
         self.context_menu.add_command(label="Copiar Mensagem de Erro", command=self.copy_selected_error)
         self.context_menu.add_command(label="Copiar Linha Completa", command=self.copy_selected_row)
         self.tree.bind("<Button-3>", self.show_context_menu)
+        if sys.platform == "darwin":
+            self.tree.bind("<Button-2>", self.show_context_menu)
 
         # Botões de Ação na base
         bottom_frame = tk.Frame(self, bg=COLOR_BG_DARK, padx=15, pady=10)
         bottom_frame.pack(fill=tk.X)
 
         btn_copy_all = HoverButton(
-            bottom_frame, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Copiar Todos os Erros", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY,
+            bottom_frame, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Copiar Todos os Erros", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY,
             bd=1, relief="solid", font=("Segoe UI", 9), command=self.copy_all_errors
         )
         btn_copy_all.pack(side=tk.LEFT, padx=(0, 6))
 
         btn_export = HoverButton(
-            bottom_frame, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Salvar Relatório (.txt)", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY,
+            bottom_frame, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Salvar Relatório (.txt)", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY,
             bd=1, relief="solid", font=("Segoe UI", 9), command=self.export_errors_txt
         )
         btn_export.pack(side=tk.LEFT)
 
         btn_close = RoundedButton(
-            bottom_frame, hover_bg=COLOR_BORDER, hover_fg=COLOR_TEXT_PRIMARY,
-            text="Fechar", bg=COLOR_BG_CARD, fg=COLOR_TEXT_PRIMARY,
-            font=("Segoe UI", 9), height=32, command=self.destroy
+            bottom_frame, hover_bg=COLOR_BORDER_STRONG, hover_fg=COLOR_TEXT_PRIMARY,
+            text="Fechar", bg=COLOR_BG_ELEVATED, fg=COLOR_TEXT_PRIMARY,
+            border_color=COLOR_BORDER_STRONG, font=("Segoe UI", 9), height=32, command=self.destroy
         )
         btn_close.pack(side=tk.RIGHT, padx=(6, 0))
 
         if self.retry_callback:
             btn_retry = RoundedButton(
-                bottom_frame, hover_bg=COLOR_ACCENT_HOVER, hover_fg="#ffffff",
-                text="Tentar Novamente com Override", bg=COLOR_ACCENT, fg="#ffffff",
+                bottom_frame, hover_bg=COLOR_ACCENT_HOVER, hover_fg=COLOR_ON_ACCENT,
+                text="Tentar Novamente com Override", bg=COLOR_ACCENT, fg=COLOR_ON_ACCENT,
                 font=("Segoe UI", 9, "bold"), height=32, command=self.on_retry
             )
             btn_retry.pack(side=tk.RIGHT)
@@ -6851,7 +7525,8 @@ class DiffCopyErrorsDialog(tk.Toplevel):
             if query and (query not in rel_p.lower() and query not in err_msg.lower()):
                 continue
             filtered.append((idx, rel_p, err_msg))
-            self.tree.insert("", tk.END, values=(idx, rel_p, err_msg), tags=("err",))
+            zebra = "even" if len(filtered) % 2 == 1 else "odd"
+            self.tree.insert("", tk.END, values=(idx, rel_p, err_msg), tags=("err", zebra))
 
         self.lbl_count.config(text=f"Exibindo {len(filtered)} de {len(self.raw_errors)} ocorrência(s)")
 
@@ -6957,5 +7632,7 @@ class DiffCopyErrorsDialog(tk.Toplevel):
 
 
 if __name__ == '__main__':
-    app = App()
+    enable_windows_dpi_awareness()
+    portable = any(a in ("--portable", "--card") for a in sys.argv[1:])
+    app = App(portable_mode=portable)
     app.mainloop()

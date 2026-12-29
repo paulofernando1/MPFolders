@@ -1,18 +1,19 @@
-<#
+﻿<#
 .SYNOPSIS
-Script de Build para o Silent Guardian (Gerenciador de Projetos)
-Evita locks de arquivo do Dropbox compilando em uma pasta temporária externa.
+Script de Build para o MPFolders (Gerenciador de Projetos)
+Evita locks de arquivo do Google Drive / Cloud Sync compilando em uma pasta temporária externa.
 #>
 
 $projectName = "MPFolders"
 $sourceFile = "gerenciador_projetos_backup.py"
 $iconFile = "icon.ico"
+$pngIconFile = "icon.png"
 
 # Diretórios
 $workspaceDir = Get-Location
 $tempBuildDir = Join-Path $env:TEMP "$projectName`_Build"
 
-Write-Host "Iniciando processo de compilação segura (Fora do Dropbox)..." -ForegroundColor Cyan
+Write-Host "Iniciando processo de compilação segura (Fora do Google Drive / Cloud Sync)..." -ForegroundColor Cyan
 
 # 1. Preparar Pasta Temporária
 if (Test-Path $tempBuildDir) {
@@ -33,6 +34,12 @@ if (Test-Path (Join-Path $workspaceDir $iconFile)) {
     Write-Host "AVISO: Arquivo icon.ico não encontrado na pasta raiz. O executável usará o ícone padrão." -ForegroundColor Yellow
 }
 
+$hasPngIcon = $false
+if (Test-Path (Join-Path $workspaceDir $pngIconFile)) {
+    Copy-Item -Path (Join-Path $workspaceDir $pngIconFile) -Destination $tempBuildDir
+    $hasPngIcon = $true
+}
+
 # 3. Executar PyInstaller
 Write-Host "Iniciando PyInstaller..." -ForegroundColor Cyan
 Set-Location $tempBuildDir
@@ -48,6 +55,9 @@ if ($hasIcon) {
     $pyinstallerArgs += "--icon=$iconFile"
     # Adiciona o ícone dentro do executável para ser acessível via sys._MEIPASS em tempo de execução
     $pyinstallerArgs += "--add-data=$iconFile;."
+}
+if ($hasPngIcon) {
+    $pyinstallerArgs += "--add-data=$pngIconFile;."
 }
 
 # Chama o PyInstaller
